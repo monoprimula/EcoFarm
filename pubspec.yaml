@@ -2,20 +2,25 @@ name: my_app
 description: "A new Flutter project."
 publish_to: 'none'
 version: 1.0.0+1
+
 environment:
-  sdk: '>=3.0.0 <4.0.0'  # Dart SDK sürümünü güncelledim
+  sdk: ">=3.0.0 <4.0.0"
+
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  carousel_slider: ^4.2.1  # Carousel Slider paketi
-  google_fonts: ^5.0.0     # 'dev_dependencies'den buraya taşındı
-  flutter_rating_bar: ^4.0.0  # Bu satırı ekledim
+  carousel_slider: ^4.2.1
+  google_fonts: ^5.0.0
+  flutter_rating_bar: ^4.0.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^2.0.0  # Sürümü SDK ile uyumlu hale getirdim
+  flutter_lints: ^2.0.0
+
 flutter:
-  uses-material-design: true  # Icon sorununun çözülmesi için eklendi
+  uses-material-design: true
   assets:
     - assets/image/logo.png
+   

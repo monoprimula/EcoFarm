@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'category_page.dart';
 import 'product_detail_screen.dart';
 import 'app_footer.dart';
-import 'products_page.dart'; // ProductsPage için import eklendi
+import 'products_page.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -64,8 +64,7 @@ class HomeScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text("Kategoriler",
-                      style:
-                          TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   GestureDetector(
                     child: const Text("Tümünü Gör",
                         style: TextStyle(color: Colors.deepPurple)),
@@ -84,29 +83,13 @@ class HomeScreen extends StatelessWidget {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                children: ["Meyve", "Sebze", "Tahıl", "Bakliyat", "Organik"]
-                    .map((name) {
-                  return GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            ProductsPage(title: name, footerIndex: 1),
-                      ),
-                    ),
-                    child: Column(children: [
-                      Container(
-                        margin: const EdgeInsets.all(6),
-                        child: CircleAvatar(
-                          radius: 30,
-                          backgroundColor: Colors.green.shade100,
-                          child: Icon(Icons.eco, color: Colors.green.shade700),
-                        ),
-                      ),
-                      Text(name),
-                    ]),
-                  );
-                }).toList(),
+                children: [
+                  _buildCategoryItem(context, "Tohumlar", Icons.spa),
+                  _buildCategoryItem(context, "Gübreler", Icons.eco),
+                  _buildCategoryItem(context, "Tarım\nAletleri", Icons.agriculture),
+                  _buildCategoryItem(context, "Sulama\nEkipmanları", Icons.water),
+                  _buildCategoryItem(context, "Organik\nÜrünler", Icons.local_florist),
+                ],
               ),
             ),
           ),
@@ -118,6 +101,39 @@ class HomeScreen extends StatelessWidget {
           const ProductSliverGrid(offset: 10),
           const SliverToBoxAdapter(child: SizedBox(height: 20)),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryItem(BuildContext context, String name, IconData iconData) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProductsPage(title: name, footerIndex: 1),
+          ),
+        );
+      },
+      child: SizedBox(
+        width: 80, // Eşit ve dar aralıklar için genişlik ayarı
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.all(6),
+              child: CircleAvatar(
+                radius: 30,
+                backgroundColor: Colors.green.shade100,
+                child: Icon(iconData, color: Colors.green.shade700),
+              ),
+            ),
+            Text(
+              name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -144,8 +160,7 @@ class SectionTitle extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) =>
-                        ProductsPage(title: title, footerIndex: 0),
+                    builder: (_) => ProductsPage(title: title, footerIndex: 0),
                   ),
                 );
               },
@@ -180,7 +195,7 @@ class ProductSliverGrid extends StatelessWidget {
     );
   }
 }
-// ModernProductItem'ı StatefulWidget olarak değiştiriyoruz
+
 class ModernProductItem extends StatefulWidget {
   final int index;
   const ModernProductItem({required this.index, super.key});
@@ -190,45 +205,44 @@ class ModernProductItem extends StatefulWidget {
 }
 
 class _ModernProductItemState extends State<ModernProductItem> {
-  bool isFavorite = false; // Favori durumunu takip etmek için
+  bool isFavorite = false; 
 
   @override
   Widget build(BuildContext context) {
-    // Example product data - in a real app this would come from your data source
     final List<String> productNames = [
       "Organik Domates", "Premium Patates", "Taze Soğan", "Yeşil Elma",
       "Yerli Çilek", "Organik Havuç", "Kıvırcık Marul", "Beyaz Lahana",
       "Yeşil Biber", "Sarı Limon", "Yerli Muz", "Taze Ispanak",
       "Kırmızı Elma", "Yerli Portakal", "Siyah Üzüm"
     ];
-    
+
     final List<double> prices = [
       14.99, 12.99, 9.99, 11.99, 
       29.99, 8.99, 7.99, 10.99, 
       15.99, 19.99, 24.99, 13.99,
       16.99, 11.99, 22.99
     ];
-    
+
     final List<double> ratings = [
       4.0, 4.0, 4.5, 3.5,
       5.0, 3.5, 4.0, 3.0,
       4.5, 4.0, 4.5, 3.0,
       4.0, 3.5, 4.5
     ];
-    
+
     final List<int> reviewCounts = [
       483, 142, 256, 178,
       89, 203, 122, 74,
       168, 221, 95, 135,
       287, 175, 93
     ];
-    
-    final int index = widget.index; // widget.index ile erişiyoruz
+
+    final int index = widget.index; 
     final productName = index < productNames.length ? productNames[index] : "Ürün Adı";
     final price = index < prices.length ? prices[index] : 59.90;
     final rating = index < ratings.length ? ratings[index] : 4.0;
     final reviewCount = index < reviewCounts.length ? reviewCounts[index] : 0;
-
+    
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -245,7 +259,6 @@ class _ModernProductItemState extends State<ModernProductItem> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Product image container with stacked favorite button
             Expanded(
               child: Stack(
                 children: [
@@ -257,14 +270,13 @@ class _ModernProductItemState extends State<ModernProductItem> {
                       ),
                     ),
                   ),
-                  // Favorite button
                   Positioned(
                     top: 8,
                     right: 8,
                     child: InkWell(
                       onTap: () {
                         setState(() {
-                          isFavorite = !isFavorite; // Favori durumunu değiştir
+                          isFavorite = !isFavorite; 
                         });
                         
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -294,8 +306,6 @@ class _ModernProductItemState extends State<ModernProductItem> {
                 ],
               ),
             ),
-            
-            // Product information
             Padding(
               padding: const EdgeInsets.all(8),
               child: Column(
@@ -311,25 +321,18 @@ class _ModernProductItemState extends State<ModernProductItem> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
-                  
-                  // Rating stars
                   Row(
                     children: [
-                      // Generate stars based on rating
                       ...List.generate(5, (i) {
                         if (i < rating.floor()) {
-                          // Full star
                           return const Icon(Icons.star, color: Colors.amber, size: 16);
                         } else if (i < rating.ceil() && rating % 1 != 0) {
-                          // Half star
                           return const Icon(Icons.star_half, color: Colors.amber, size: 16);
                         } else {
-                          // Empty star
                           return const Icon(Icons.star_border, color: Colors.amber, size: 16);
                         }
                       }),
                       const SizedBox(width: 4),
-                      // Number of reviews
                       Text(
                         "($reviewCount)",
                         style: TextStyle(
@@ -339,10 +342,7 @@ class _ModernProductItemState extends State<ModernProductItem> {
                       ),
                     ],
                   ),
-                  
                   const SizedBox(height: 8),
-                  
-                  // Price and add to cart
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

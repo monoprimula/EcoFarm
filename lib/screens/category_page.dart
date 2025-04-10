@@ -1,80 +1,81 @@
 import 'package:flutter/material.dart';
 import 'app_footer.dart';
 import 'home_screen.dart';
-import 'products_page.dart'; // ProductsPage için import
+import 'products_page.dart';
 
 class CategoryPage extends StatelessWidget {
   const CategoryPage({super.key});
-  
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Kategoriler"), // "Tüm Kategoriler" yerine sadece "Kategoriler"
-        backgroundColor: Colors.green[700],
-        automaticallyImplyLeading: false, // Geri tuşunu kaldırır
+        title: const Text(
+          "Kategoriler",
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            color: Colors.blue, // Mavi renk
+          ),
+        ),
+        backgroundColor: Color(0xFFA5D6A7), // Arka plan renk ayarlanıyor
+        automaticallyImplyLeading: false,
       ),
       bottomNavigationBar: AppFooter(
         currentIndex: 1,
         onTabChanged: (index) {
           if (index == 0) {
             Navigator.pushReplacement(
-              context, 
-              MaterialPageRoute(builder: (_) => const HomeScreen())
-            );
+                context, MaterialPageRoute(builder: (_) => const HomeScreen()));
           }
         },
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.only(
-            left: 16.0,
-            right: 16.0,
-            top: 16.0,
-            bottom: 8.0,
-          ),
+          padding: const EdgeInsets.all(16.0),
           children: const [
             CategoryCard(
-              title: "Drone Hizmetleri",
-              description: "Kendi arazinizin ilaçlama, gübreleme ve tohumlama hizmetleri için ilan oluşturabilirsiniz.",
-              color: Colors.lightBlue,
+              title: "Tohumlar",
+              description:
+                  "Çeşitli bitki ve sebze tohumları ile tarlanızı zenginleştirin.",
+              imagePath: 'assets/images/tohumlar.jpg',
             ),
             SizedBox(height: 12.0),
-            
             CategoryCard(
-              title: "RTK Uydu Hizmeti",
-              description: "Drone, traktör ve hassas konum verisine ihtiyaç duyan tüm araçlarınız için uydu hizmeti.",
-              color: Colors.orange,
+              title: "Gübreler",
+              description:
+                  "Organik ve kimyasal gübrelerle veriminizi arttırın.",
+              imagePath: 'assets/images/gubreler.jpg',
               isReversed: true,
             ),
             SizedBox(height: 12.0),
-            
-            CategoryCard(
-              title: "Akıllı Tarım",
-              description: "Tarlanızdaki mahsullerin ne durumda olduğunu görüntüleyebilir ve daha verimli sonuçlar elde edebilirsiniz.",
-              color: Colors.green,
-            ),
-            SizedBox(height: 12.0),
-            
             CategoryCard(
               title: "Tarım Aletleri",
-              description: "Modern tarım için gerekli olan ekipman ve malzemelere buradan ulaşabilirsiniz.",
-              color: Colors.amber,
+              description:
+                  "Modern tarım aletleri ile işlerinizi kolaylaştırın.",
+              imagePath: 'assets/images/tarim_aletleri.jpg',
+            ),
+            SizedBox(height: 12.0),
+            CategoryCard(
+              title: "Sulama Ekipmanları",
+              description:
+                  "Etkin sulama için gerekli ekipman ve sistemler.",
+              imagePath: 'assets/images/sulama_ekipmanlari.jpg',
               isReversed: true,
             ),
             SizedBox(height: 12.0),
-            
             CategoryCard(
-              title: "Tohum ve Fide",
-              description: "Kaliteli tohum ve fideler için sertifikalı üreticilerden alışveriş yapın.",
-              color: Colors.lightGreen,
+              title: "Bitki Koruma Ürünleri",
+              description:
+                  "Mahsullerinizi zararlılardan koruyun.",
+              imagePath: 'assets/images/bitki_koruma.jpg',
             ),
             SizedBox(height: 12.0),
-            
             CategoryCard(
-              title: "Gübre ve Besleme",
-              description: "Organik ve kimyasal gübreler, bitki besleme ürünleri.",
-              color: Colors.brown,
+              title: "Organik Ürünler",
+              description:
+                  "Doğal ve organik tarım ürünleri ile tanışın.",
+              imagePath: 'assets/images/organik_urunler.jpg',
               isReversed: true,
             ),
           ],
@@ -87,22 +88,21 @@ class CategoryPage extends StatelessWidget {
 class CategoryCard extends StatelessWidget {
   final String title;
   final String description;
-  final Color color;
+  final String imagePath;
   final bool isReversed;
-  
+
   const CategoryCard({
     super.key,
     required this.title,
     required this.description,
-    required this.color,
+    required this.imagePath,
     this.isReversed = false,
   });
-  
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        // Kategori kartına tıklanınca ProductsPage'e git
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -117,7 +117,7 @@ class CategoryCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: Colors.grey.withOpacity(0.3),
+              color: Colors.grey.withOpacity(0.15),
               spreadRadius: 2,
               blurRadius: 5,
               offset: const Offset(0, 3),
@@ -127,15 +127,14 @@ class CategoryCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Row(
-            children: isReversed
-                ? _buildContent().reversed.toList()
-                : _buildContent(),
+            children:
+                isReversed ? _buildContent().reversed.toList() : _buildContent(),
           ),
         ),
       ),
     );
   }
-  
+
   List<Widget> _buildContent() {
     return [
       Expanded(
@@ -149,28 +148,40 @@ class CategoryCard extends StatelessWidget {
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
+                  color: Colors.green,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 description,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 14,
                   color: Colors.grey[600],
                 ),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 12),
-              const Text(
-                "DAHA FAZLA",
-                style: TextStyle(
-                  fontSize: 12,
-                  decoration: TextDecoration.underline,
-                  fontWeight: FontWeight.w600,
-                ),
+              Row(
+                children: const [
+                  Text(
+                    "Daha Fazla",
+                    style: TextStyle(
+                      fontSize: 14,
+                      decoration: TextDecoration.underline,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.green,
+                    ),
+                  ),
+                  SizedBox(width: 4),
+                  Icon(
+                    Icons.arrow_forward,
+                    size: 16,
+                    color: Colors.green,
+                  ),
+                ],
               ),
             ],
           ),
@@ -178,36 +189,30 @@ class CategoryCard extends StatelessWidget {
       ),
       Expanded(
         flex: 5,
-        child: Container(
-          color: color.withOpacity(0.7),
-          child: Center(
-            child: Icon(
-              _getIconForCategory(title),
-              color: Colors.white,
-              size: 40,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Image.asset(
+                imagePath,
+                fit: BoxFit.cover,
+              ),
             ),
-          ),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Colors.transparent, Colors.black.withOpacity(0.3)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                ),
+                borderRadius: const BorderRadius.horizontal(
+                  right: Radius.circular(12),
+                  left: Radius.circular(12),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     ];
-  }
-  
-  IconData _getIconForCategory(String category) {
-    switch (category) {
-      case "Drone Hizmetleri":
-        return Icons.airplanemode_active;
-      case "RTK Uydu Hizmeti":
-        return Icons.satellite_alt;
-      case "Akıllı Tarım":
-        return Icons.data_usage;
-      case "Tarım Aletleri":
-        return Icons.agriculture;
-      case "Tohum ve Fide":
-        return Icons.spa;
-      case "Gübre ve Besleme":
-        return Icons.compost;
-      default:
-        return Icons.category;
-    }
   }
 }

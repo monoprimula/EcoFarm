@@ -4,6 +4,7 @@ import 'home_screen.dart';
 
 class CartPage extends StatefulWidget {
   const CartPage({super.key});
+
   @override
   State<CartPage> createState() => _CartPageState();
 }
@@ -12,24 +13,24 @@ class _CartPageState extends State<CartPage> {
   final List<CartItem> _items = [
     CartItem(
       id: '1',
-      name: 'Beyaz Spor Ayakkabı',
-      price: 899.99,
+      name: 'Taze Domates',
+      price: 18.75,
       quantity: 1,
-      image: 'assets/images/shoes.jpg',
+      image: 'assets/images/tomatoes.jpg',
     ),
     CartItem(
       id: '2',
-      name: 'Siyah Deri Cüzdan',
-      price: 349.50,
-      quantity: 2,
-      image: 'assets/images/wallet.jpg',
+      name: 'Yerli Elma',
+      price: 12.50,
+      quantity: 3,
+      image: 'assets/images/apples.jpg',
     ),
     CartItem(
       id: '3',
-      name: 'Akıllı Saat - Gümüş',
-      price: 1299.90,
-      quantity: 1,
-      image: 'assets/images/watch.jpg',
+      name: 'Organik Marul',
+      price: 5.25,
+      quantity: 2,
+      image: 'assets/images/lettuce.jpg',
     ),
   ];
 
@@ -65,10 +66,17 @@ class _CartPageState extends State<CartPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sepet'),
-        backgroundColor: Colors.blue[700],
+        title: const Text(
+          'Sepetim',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            color: Colors.blue, // Mavi renk
+          ),
+        ),
+        backgroundColor: Color(0xFFA5D6A7), // Arka plan rengini ayarlama
+        automaticallyImplyLeading: false, // geri tuşunu kaldır
         elevation: 0,
-        leading: Container(), // geri tuşunu kaldır
       ),
       body: _items.isEmpty ? _buildEmptyCart(context) : _buildCartWithItems(context),
     );
@@ -108,11 +116,11 @@ class _CartPageState extends State<CartPage> {
                   onPressed: () {
                     Navigator.pushReplacement(
                       context,
-                      MaterialPageRoute(builder: (context) => HomeScreen()),
+                      MaterialPageRoute(builder: (context) => const HomeScreen()),
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blue[700],
+                    backgroundColor: Color(0xFFA5D6A7),
                     padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(30),
@@ -123,6 +131,7 @@ class _CartPageState extends State<CartPage> {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
+                      color: Colors.blue, // Mavi renk
                     ),
                   ),
                 ),
@@ -161,10 +170,9 @@ class _CartPageState extends State<CartPage> {
                           width: 80,
                           height: 80,
                           color: Colors.grey[200],
-                          child: Icon(
-                            Icons.image,
-                            size: 40,
-                            color: Colors.grey[400],
+                          child: Image.asset(
+                            item.image,
+                            fit: BoxFit.cover,
                           ),
                         ),
                       ),
@@ -184,7 +192,7 @@ class _CartPageState extends State<CartPage> {
                             Text(
                               '${item.price.toStringAsFixed(2)} TL',
                               style: TextStyle(
-                                color: Colors.blue[700],
+                                color: Colors.green[700],
                                 fontWeight: FontWeight.w600,
                                 fontSize: 15,
                               ),
@@ -249,7 +257,6 @@ class _CartPageState extends State<CartPage> {
             },
           ),
         ),
-        
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -279,7 +286,7 @@ class _CartPageState extends State<CartPage> {
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
-                      color: Colors.blue[700],
+                      color: Colors.green[700],
                     ),
                   ),
                 ],
@@ -290,7 +297,7 @@ class _CartPageState extends State<CartPage> {
                   // Ödeme sayfasına yönlendirme
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue[700],
+                  backgroundColor: Color(0xFFA5D6A7),
                   minimumSize: const Size(double.infinity, 50),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
@@ -301,17 +308,17 @@ class _CartPageState extends State<CartPage> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
+                    color: Colors.blue, // Mavi renk
                   ),
                 ),
               ),
             ],
           ),
         ),
-        
         AppFooter(
-          currentIndex: 0,
+          currentIndex: 3,
           onTabChanged: (index) {
-            // Geçilecek sayfa için işlevi tanımlayın
+            // Navigasyon işlemleri
           },
         ),
       ],
@@ -341,6 +348,7 @@ class CartItem {
   final double price;
   int quantity;
   final String image;
+
   CartItem({
     required this.id,
     required this.name,

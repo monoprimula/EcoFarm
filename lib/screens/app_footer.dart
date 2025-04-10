@@ -10,7 +10,7 @@ class AppFooter extends StatelessWidget {
   final Function(int) onTabChanged;
 
   const AppFooter({
-    super.key, 
+    super.key,
     required this.currentIndex,
     required this.onTabChanged,
   });
@@ -24,35 +24,39 @@ class AppFooter extends StatelessWidget {
       type: BottomNavigationBarType.fixed,
       onTap: (index) {
         if (index != currentIndex) {
+          onTabChanged(index); // Geri bildirim sağlıyor
+
           switch (index) {
             case 0:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const HomeScreen()));
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const HomeScreen()));
               break;
             case 1:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const CategoryPage()));
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const CategoryPage()));
               break;
             case 2:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const FavoritesPage()));
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const FavoritesPage()));
               break;
             case 3:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const CartPage()));
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const CartPage()));
               break;
             case 4:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const ProfilePage()));
+              Navigator.pushReplacement(context,
+                  MaterialPageRoute(builder: (_) => const ProfilePage()));
               break;
           }
         }
       },
       items: const [
         BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Ana Sayfa'),
-        BottomNavigationBarItem(icon: Icon(Icons.category), label: 'Kategoriler'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.category), label: 'Kategoriler'),
         BottomNavigationBarItem(icon: Icon(Icons.favorite), label: 'Favoriler'),
-        BottomNavigationBarItem(icon: Icon(Icons.shopping_cart), label: 'Sepet'),
+        BottomNavigationBarItem(
+            icon: Icon(Icons.shopping_cart), label: 'Sepet'),
         BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
       ],
     );

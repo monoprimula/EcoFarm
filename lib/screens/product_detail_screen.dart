@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 class ProductDetailScreen extends StatefulWidget {
   final int productIndex;
-
   const ProductDetailScreen({super.key, required this.productIndex});
 
   @override
@@ -16,13 +15,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int selectedPackagingOption = 0;
   int _currentImageIndex = 0;
   final PageController _pageController = PageController();
-  
+
   // Ağırlık/Miktar seçenekleri
   final List<String> weightOptions = ['1 Kg', '5 Kg', '10 Kg', '25 Kg'];
-  
+
   // Paketleme türü seçenekleri
   final List<String> packagingOptions = ['Çuval', 'Kasa', 'Kutu', 'Dökme'];
-  
+
   // Örnek ürün özellikleri
   final Map<String, String> productFeatures = {
     'Menşei': 'Türkiye',
@@ -31,7 +30,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     'Üretim': 'Yerli',
     'Kalite': 'Premium',
   };
-  
+
   // Örnek yorum verileri
   final List<Map<String, dynamic>> comments = [
     {
@@ -86,7 +85,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   // Ürün açıklamaları
   final List<String> descriptions = [
-    'Bu organik domates, hiçbir kimyasal madde kullanılmadan yetiştirilmiştir. Taze ve lezzetli tomateslerin tadını çıkarın. Salatalarda, yemeklerde ve soslarda kullanım için idealdir.',
+    'Bu organik domates, hiçbir kimyasal madde kullanılmadan yetiştirilmiştir. Taze ve lezzetli domateslerin tadını çıkarın. Salatalarda, yemeklerde ve soslarda kullanım için idealdir.',
     'Taze salatalıklarımız yerli üreticilerden toplanmıştır. Sulu ve taze yapısıyla salatalarınıza tazelik katacak. Vitamin deposu bu salatalıklar sağlıklı beslenme için idealdir.',
     'Premium patateslerimiz, yüksek nişasta içeriği ile pürüzsüz bir kıvam sağlar. Kızartma, haşlama veya fırınlama için ideal olan bu patatesler, lezzetli yemekler hazırlamanıza yardımcı olur.',
     'Taze soğanlarımız, keskin ve aromatik tadıyla yemeklerinize lezzet katacak. Salatalarda, yemeklerde ve garnitür olarak kullanılabilir.',
@@ -95,11 +94,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Ürün ismi ve tipi
-    String productName = productTypes[widget.productIndex % productTypes.length];
-    String producerName = producers[widget.productIndex % producers.length];
-    String productDescription = descriptions[widget.productIndex % descriptions.length];
-    
+    // Ürün ismi, satıcısı ve açıklaması
+    final String productName = productTypes[widget.productIndex % productTypes.length];
+    final String productDescription = descriptions[widget.productIndex % descriptions.length];
+
+    // Deneme için örnek satıcı
+    final String producerName = producers[widget.productIndex % producers.length];
+
     return Scaffold(
       extendBodyBehindAppBar: true,
       appBar: AppBar(
@@ -600,7 +601,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        "$quantity adet $weightInfo $packageInfo ürün sepete eklendi",
+                        "$quantity adet $weightInfo $packageInfo ürün sepete eklendi.",
                         textAlign: TextAlign.center,
                       ),
                       behavior: SnackBarBehavior.floating,

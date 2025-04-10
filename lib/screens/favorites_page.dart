@@ -8,6 +8,7 @@ import 'product_detail_screen.dart';
 
 class FavoritesPage extends StatefulWidget {
   const FavoritesPage({super.key});
+
   @override
   State<FavoritesPage> createState() => _FavoritesPageState();
 }
@@ -62,7 +63,6 @@ class _FavoritesPageState extends State<FavoritesPage> {
     setState(() {
       favoriteProducts.removeAt(index);
     });
-
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text("Ürün favorilerden çıkarıldı"),
@@ -74,25 +74,22 @@ class _FavoritesPageState extends State<FavoritesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          "Favorilerim",  // Düzeltildi
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 20,
+            color: Colors.blue, // Mavi renk
+          ),
+        ),
+        backgroundColor: Color(0xFFA5D6A7), // AppBar arka plan rengi
+        automaticallyImplyLeading: false,
+      ),
       body: CustomScrollView(
         slivers: [
-          SliverAppBar(
-            pinned: true,
-            backgroundColor: Colors.green.shade700,
-            title: const Text('Favorilerim'),
-            leading: Container(), // Geri tuşunu kaldırır
-            actions: [
-              IconButton(
-                icon: const Icon(Icons.search),
-                onPressed: () {
-                  // Arama işlevi eklenebilir
-                },
-              ),
-            ],
-          ),
-
           if (favoriteProducts.isEmpty)
-            SliverFillRemaining(
+            const SliverFillRemaining(
               child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -100,10 +97,10 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     Icon(
                       Icons.favorite_border,
                       size: 80,
-                      color: Colors.grey.shade400,
+                      color: Colors.grey,
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
+                    SizedBox(height: 16),
+                    Text(
                       "Henüz favori ürün eklemediniz",
                       style: TextStyle(
                         fontSize: 18,
@@ -111,20 +108,19 @@ class _FavoritesPageState extends State<FavoritesPage> {
                         color: Colors.grey,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Text(
                       "Beğendiğiniz ürünleri favorilere ekleyerek\ndaha sonra kolayca ulaşabilirsiniz",
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.grey.shade600,
+                        color: Colors.grey,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-
           if (favoriteProducts.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.all(16),
@@ -151,20 +147,20 @@ class _FavoritesPageState extends State<FavoritesPage> {
         onTabChanged: (index) {
           switch (index) {
             case 0:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const HomeScreen()));
+              Navigator.pushReplacement(
+                  context, MaterialPageRoute(builder: (_) => const HomeScreen()));
               break;
             case 1:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const CategoryPage()));
+              Navigator.pushReplacement(
+                  context, MaterialPageRoute(builder: (_) => const CategoryPage()));
               break;
             case 3:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const CartPage()));
+              Navigator.pushReplacement(
+                  context, MaterialPageRoute(builder: (_) => const CartPage()));
               break;
             case 4:
-              Navigator.pushReplacement(context, 
-                MaterialPageRoute(builder: (_) => const ProfilePage()));
+              Navigator.pushReplacement(
+                  context, MaterialPageRoute(builder: (_) => const ProfilePage()));
               break;
           }
         },
@@ -172,7 +168,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
     );
   }
 
-  Widget _buildFavoriteItem(BuildContext context, Map<String, dynamic> product, int index) {
+  Widget _buildFavoriteItem(
+      BuildContext context, Map<String, dynamic> product, int index) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -243,11 +240,14 @@ class _FavoritesPageState extends State<FavoritesPage> {
                       ...List.generate(5, (i) {
                         double rating = product['rating'];
                         if (i < rating.floor()) {
-                          return const Icon(Icons.star, color: Colors.amber, size: 16);
+                          return const Icon(Icons.star,
+                              color: Colors.amber, size: 16);
                         } else if (i < rating.ceil() && rating % 1 != 0) {
-                          return const Icon(Icons.star_half, color: Colors.amber, size: 16);
+                          return const Icon(Icons.star_half,
+                              color: Colors.amber, size: 16);
                         } else {
-                          return const Icon(Icons.star_border, color: Colors.amber, size: 16);
+                          return const Icon(Icons.star_border,
+                              color: Colors.amber, size: 16);
                         }
                       }),
                       const SizedBox(width: 4),
