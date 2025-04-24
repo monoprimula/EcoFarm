@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'category_page.dart';
+import 'search_page.dart'; // SearchPage sınıfını buraya ekliyoruz
 import 'product_detail_screen.dart';
 import 'app_footer.dart';
 import 'products_page.dart';
@@ -48,13 +49,23 @@ class HomeScreen extends StatelessWidget {
                   BoxShadow(blurRadius: 6, color: Colors.grey.shade200)
                 ],
               ),
-              child: const TextField(
-                decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.search, color: Colors.green),
-                  hintText: 'Ürünleri arayın',
-                  border: InputBorder.none,
+              child: TextField(
+                    onSubmitted: (value) {
+                      if (value.isNotEmpty) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => SearchPage(query: value), // SearchPage'e yönlendiriyoruz
+                          ),
+                        );
+                      }
+                    },
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.search, color: Colors.green),
+                    hintText: 'Ürünleri arayın',
+                    border: InputBorder.none,
+                  ),
                 ),
-              ),
             ),
           ),
           SliverPadding(
@@ -64,7 +75,8 @@ class HomeScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text("Kategoriler",
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                   GestureDetector(
                     child: const Text("Tümünü Gör",
                         style: TextStyle(color: Colors.deepPurple)),
@@ -116,7 +128,7 @@ class HomeScreen extends StatelessWidget {
         );
       },
       child: SizedBox(
-        width: 80, // Eşit ve dar aralıklar için genişlik ayarı
+        width: 80,
         child: Column(
           children: [
             Container(
@@ -205,7 +217,7 @@ class ModernProductItem extends StatefulWidget {
 }
 
 class _ModernProductItemState extends State<ModernProductItem> {
-  bool isFavorite = false; 
+  bool isFavorite = false;
 
   @override
   Widget build(BuildContext context) {
@@ -215,34 +227,30 @@ class _ModernProductItemState extends State<ModernProductItem> {
       "Yeşil Biber", "Sarı Limon", "Yerli Muz", "Taze Ispanak",
       "Kırmızı Elma", "Yerli Portakal", "Siyah Üzüm"
     ];
-
     final List<double> prices = [
-      14.99, 12.99, 9.99, 11.99, 
-      29.99, 8.99, 7.99, 10.99, 
+      14.99, 12.99, 9.99, 11.99,
+      29.99, 8.99, 7.99, 10.99,
       15.99, 19.99, 24.99, 13.99,
       16.99, 11.99, 22.99
     ];
-
     final List<double> ratings = [
       4.0, 4.0, 4.5, 3.5,
       5.0, 3.5, 4.0, 3.0,
       4.5, 4.0, 4.5, 3.0,
       4.0, 3.5, 4.5
     ];
-
     final List<int> reviewCounts = [
       483, 142, 256, 178,
       89, 203, 122, 74,
       168, 221, 95, 135,
       287, 175, 93
     ];
-
-    final int index = widget.index; 
+    final int index = widget.index;
     final productName = index < productNames.length ? productNames[index] : "Ürün Adı";
     final price = index < prices.length ? prices[index] : 59.90;
     final rating = index < ratings.length ? ratings[index] : 4.0;
     final reviewCount = index < reviewCounts.length ? reviewCounts[index] : 0;
-    
+
     return GestureDetector(
       onTap: () {
         Navigator.push(
@@ -276,15 +284,14 @@ class _ModernProductItemState extends State<ModernProductItem> {
                     child: InkWell(
                       onTap: () {
                         setState(() {
-                          isFavorite = !isFavorite; 
+                          isFavorite = !isFavorite;
                         });
-                        
+
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(isFavorite 
-                              ? "Favorilere eklendi" 
-                              : "Favorilerden çıkarıldı"
-                            ),
+                            content: Text(isFavorite
+                                ? "Favorilere eklendi"
+                                : "Favorilerden çıkarıldı"),
                             duration: const Duration(seconds: 1),
                           ),
                         );

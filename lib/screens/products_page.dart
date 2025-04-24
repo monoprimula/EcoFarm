@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_footer.dart';
 import 'product_detail_screen.dart';
+import 'search_page.dart'; // Sadece mevcut search_page dosyasını import ediyoruz
 
 class ProductsPage extends StatefulWidget {
   final String title;
@@ -28,6 +29,8 @@ class _ProductsPageState extends State<ProductsPage> {
   ];
   
   String selectedSort = 'En Yeniler';
+  bool isSearching = false;
+  final TextEditingController _searchController = TextEditingController();
   
   final List<Map<String, dynamic>> products = [
     {
@@ -86,8 +89,53 @@ class _ProductsPageState extends State<ProductsPage> {
     },
   ];
   
+  // Sıralanmış ürünlerin listesi
+  late List<Map<String, dynamic>> sortedProducts;
+  
   final Set<int> favoriteProductIds = {};
   bool isGridView = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // Başlangıçta ürünleri sırala
+    sortedProducts = List.from(products);
+    _applySorting();
+  }
+
+  // Sıralama fonksiyonu
+  void _applySorting() {
+    setState(() {
+      switch (selectedSort) {
+        case 'Fiyat (Artan)':
+          sortedProducts.sort((a, b) => (a['price'] as double).compareTo(b['price'] as double));
+          break;
+        case 'Fiyat (Azalan)':
+          sortedProducts.sort((a, b) => (b['price'] as double).compareTo(a['price'] as double));
+          break;
+        case 'Alfabetik (A-Z)':
+          sortedProducts.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
+          break;
+        case 'Alfabetik (Z-A)':
+          sortedProducts.sort((a, b) => (b['name'] as String).compareTo(a['name'] as String));
+          break;
+        case 'En Çok Satanlar':
+          sortedProducts.sort((a, b) => (b['reviewCount'] as int).compareTo(a['reviewCount'] as int));
+          break;
+        case 'En Yeniler':
+        default:
+          // En yeniler için id'ye göre sıralanacak (yüksek id = daha yeni)
+          sortedProducts.sort((a, b) => (b['id'] as int).compareTo(a['id'] as int));
+          break;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -95,13 +143,54 @@ class _ProductsPageState extends State<ProductsPage> {
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
-        title: Text(
-          widget.title,
-          style: const TextStyle(color: Colors.black),
-        ),
+        title: isSearching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: 'Ara...',
+                  border: InputBorder.none,
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.search, color: Colors.black),
+                    onPressed: () {
+                      if (_searchController.text.isNotEmpty) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => SearchPage(query: _searchController.text),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+                onSubmitted: (value) {
+                  if (value.isNotEmpty) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => SearchPage(query: value),
+                      ),
+                    );
+                  }
+                },
+              )
+            : Text(
+                widget.title,
+                style: const TextStyle(color: Colors.black),
+              ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            if (isSearching) {
+              setState(() {
+                isSearching = false;
+                _searchController.clear();
+              });
+            } else {
+              Navigator.pop(context);
+            }
+          },
         ),
         actions: [
           IconButton(
@@ -117,13 +206,17 @@ class _ProductsPageState extends State<ProductsPage> {
           ),
           IconButton(
             icon: const Icon(Icons.search, color: Colors.black),
-            onPressed: () {},
+            onPressed: () {
+              setState(() {
+                isSearching = true;
+              });
+            },
           ),
         ],
       ),
       body: Column(
         children: [
-          // Filtreleme ve sıralama seçenekleri
+          // Sıralama seçenekleri
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
@@ -138,33 +231,14 @@ class _ProductsPageState extends State<ProductsPage> {
               ],
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Row(
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        // Filtreleme işlemi
-                      },
-                      icon: const Icon(Icons.filter_list),
-                      label: const Text('Filtrele'),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.black,
-                        side: const BorderSide(color: Colors.grey),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ),
                 PopupMenuButton<String>(
                   initialValue: selectedSort,
                   onSelected: (String newValue) {
                     setState(() {
                       selectedSort = newValue;
-                      // Sıralama işlemi burada yapılabilir
+                      _applySorting();
                     });
                   },
                   itemBuilder: (BuildContext context) {
@@ -231,9 +305,9 @@ class _ProductsPageState extends State<ProductsPage> {
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),
-      itemCount: products.length,
+      itemCount: sortedProducts.length,
       itemBuilder: (context, index) {
-        final product = products[index];
+        final product = sortedProducts[index];
         return buildProductCard(product);
       },
     );
@@ -242,9 +316,9 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget buildListView() {
     return ListView.builder(
       padding: const EdgeInsets.all(8),
-      itemCount: products.length,
+      itemCount: sortedProducts.length,
       itemBuilder: (context, index) {
-        final product = products[index];
+        final product = sortedProducts[index];
         return buildProductListTile(product);
       },
     );

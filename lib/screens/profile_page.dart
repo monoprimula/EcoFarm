@@ -8,9 +8,15 @@ import 'SiparisGecmisiPage.dart';
 import 'DegerlendirmelerimPage.dart';
 import 'TakipEttigimSaticilarPage.dart';
 import 'UygulamaAyarlariPage.dart';
+// Yeni sayfaları import ediyoruz
+import 'SaticiPaneliPage.dart';
+import 'SiparislerimPage.dart';
+import 'UrunlerimPage.dart';
 
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  final bool isSeller; // Kullanıcının satıcı olup olmadığını belirleyen değişken
+  
+  const ProfilePage({super.key, this.isSeller = true}); // Gösterim için varsayılan olarak true
 
   @override
   Widget build(BuildContext context) {
@@ -33,8 +39,47 @@ class ProfilePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Kullanıcı Bilgileri
-            const _ProfileHeader(),
+            _ProfileHeader(isSeller: isSeller),
             const SizedBox(height: 24),
+            
+            // Satıcı Paneli (sadece satıcı ise görünecek)
+            if (isSeller) ...[
+              const _SectionTitle(title: 'Satıcı Paneli'),
+              _ProfileMenuItem(
+                icon: Icons.store,
+                title: 'Satıcı Panelim',
+                onTap: () {
+                  // SaticiPaneliPage'e yönlendirme yapıyoruz
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const SaticiPaneliPage()),
+                  );
+                },
+              ),
+              _ProfileMenuItem(
+                icon: Icons.inventory,
+                title: 'Ürünlerim',
+                onTap: () {
+                  // UrunlerimPage'e yönlendirme yapıyoruz
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const UrunlerimPage()),
+                  );
+                },
+              ),
+              _ProfileMenuItem(
+                icon: Icons.shopping_bag_outlined,
+                title: 'Siparişlerim',
+                onTap: () {
+                  // SiparislerimPage'e yönlendirme yapıyoruz
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const SiparislerimPage()),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
             
             // Temel Profil Özellikleri
             const _SectionTitle(title: 'Hesap Bilgileri'),
@@ -157,7 +202,9 @@ class ProfilePage extends StatelessWidget {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader();
+  final bool isSeller;
+  
+  const _ProfileHeader({this.isSeller = false});
 
   @override
   Widget build(BuildContext context) {
@@ -165,9 +212,33 @@ class _ProfileHeader extends StatelessWidget {
       children: [
         const SizedBox(height: 20),
         Center(
-          child: const CircleAvatar(
-            radius: 50,
-            backgroundImage: AssetImage('assets/profile_default.png'),
+          child: Stack(
+            children: [
+              const CircleAvatar(
+                radius: 50,
+                backgroundImage: AssetImage('assets/profile_default.png'),
+              ),
+              if (isSeller)
+                Positioned(
+                  bottom: 0,
+                  right: 0,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.blue,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      'Satıcı',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
