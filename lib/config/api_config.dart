@@ -1,7 +1,7 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiConfig {
-  static String get baseUrl => dotenv.env['BASE_URL'] ?? 'http://localhost:5000/api';
+  static String get baseUrl => dotenv.env['BASE_URL'] ?? 'https://e-ticaret-backend.onrender.com/api';
   static int get apiTimeout => int.parse(dotenv.env['API_TIMEOUT'] ?? '30000');
   static bool get debugMode => dotenv.env['DEBUG_MODE'] == 'true';
 

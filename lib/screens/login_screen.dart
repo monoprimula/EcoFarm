@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 import '../constants.dart';
-import '../config/api_config.dart'; // EKLENDİ
+import '../config/api_config.dart';
 import 'home_screen.dart';
 import 'register_screen.dart';
 import '../services/user_service.dart';
@@ -19,11 +19,15 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+  bool isLoading = false; // Yükleme durumu için yeni değişken
 
   Future<void> loginUser() async {
-    // Artık sabit URL yerine config'den alıyoruz
+    setState(() {
+      isLoading = true; // Yükleme başlıyor
+    });
+
     final url = '${ApiConfig.authEndpoint}/login';
-    
+
     try {
       final response = await http.post(
         Uri.parse(url),
@@ -37,7 +41,6 @@ class _LoginScreenState extends State<LoginScreen> {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
 
-        // Kullanıcı verisini sakla
         await UserService.saveUserInfo(data['user']);
 
         if (ApiConfig.debugMode) {
@@ -57,6 +60,10 @@ class _LoginScreenState extends State<LoginScreen> {
         print('Login Error: $e');
       }
       _showError('Bir hata oluştu: $e');
+    } finally {
+      setState(() {
+        isLoading = false; // Yükleme bitti
+      });
     }
   }
 
@@ -128,8 +135,24 @@ class _LoginScreenState extends State<LoginScreen> {
                     backgroundColor: primaryColor,
                     padding: const EdgeInsets.symmetric(vertical: 15),
                   ),
-                  onPressed: loginUser,
-                  child: const Text('GİRİŞ YAP', style: TextStyle(color: Colors.white)),
+                  onPressed: isLoading ? null : loginUser, // Yükleme sırasında butonu devre dışı bırak
+                  child: isLoading
+                      ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: const [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                      SizedBox(width: 10),
+                      Text('Yükleniyor...', style: TextStyle(color: Colors.white)),
+                    ],
+                  )
+                      : const Text('GİRİŞ YAP', style: TextStyle(color: Colors.white)),
                 ),
               ),
               const SizedBox(height: 20),

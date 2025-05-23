@@ -21,7 +21,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final TextEditingController passwordController = TextEditingController();
 
   Future<void> registerUser() async {
-    const url = 'http://10.56.1.66:5000/api/auth/register';
+    const url = 'https://e-ticaret-backend.onrender.com/api/auth/register';
     try {
       final response = await http.post(
         Uri.parse(url),
