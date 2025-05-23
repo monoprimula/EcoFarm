@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'home_screen.dart'; // Ana sayfa için import
-import 'category_page.dart'; // Kategori sayfası için import
-import 'favorites_page.dart'; // Favoriler sayfası için import
-import 'cart_page.dart'; // Sepet sayfası için
-import 'profile_page.dart'; // Profil sayfası için
+import 'home_screen.dart';
+import 'category_page.dart';
+import 'favorites_page.dart';
+import 'cart_page.dart';
+import 'profile_page.dart';
 
 class AppFooter extends StatelessWidget {
   final int currentIndex;
@@ -24,7 +24,7 @@ class AppFooter extends StatelessWidget {
       type: BottomNavigationBarType.fixed,
       onTap: (index) {
         if (index != currentIndex) {
-          onTabChanged(index); // Geri bildirim sağlıyor
+          onTabChanged(index);
 
           switch (index) {
             case 0:
@@ -52,11 +52,9 @@ class AppFooter extends StatelessWidget {
       },
       items: const [
         BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Ana Sayfa'),
-        BottomNavigationBarItem(
-            icon: Icon(Icons.category), label: 'Kategoriler'),
+        BottomNavigationBarItem(icon: Icon(Icons.category), label: 'Kategoriler'),
         BottomNavigationBarItem(icon: Icon(Icons.favorite), label: 'Favoriler'),
-        BottomNavigationBarItem(
-            icon: Icon(Icons.shopping_cart), label: 'Sepet'),
+        BottomNavigationBarItem(icon: Icon(Icons.shopping_cart), label: 'Sepet'),
         BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profil'),
       ],
     );

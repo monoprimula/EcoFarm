@@ -1,16 +1,22 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
 import 'app_footer.dart';
 import 'product_detail_screen.dart';
-import 'search_page.dart'; // Sadece mevcut search_page dosyasını import ediyoruz
+import 'search_page.dart';
+import '../config/api_config.dart'; // ApiConfig'i import edin
 
 class ProductsPage extends StatefulWidget {
   final String title;
   final int footerIndex;
+  final String? categoryName; // Yeni: Kategori adını alacak parametre
 
   const ProductsPage({
-    super.key, 
-    this.title = 'Tüm Ürünler', 
+    super.key,
+    this.title = 'Tüm Ürünler',
     this.footerIndex = 1,
+    this.categoryName, // Yeni: Kategori adını constructor'a ekleyin
   });
 
   @override
@@ -18,7 +24,6 @@ class ProductsPage extends StatefulWidget {
 }
 
 class _ProductsPageState extends State<ProductsPage> {
-  // Sıralama seçenekleri
   final List<String> sortOptions = [
     'En Yeniler',
     'Fiyat (Artan)',
@@ -27,106 +32,104 @@ class _ProductsPageState extends State<ProductsPage> {
     'Alfabetik (Z-A)',
     'En Çok Satanlar',
   ];
-  
+
   String selectedSort = 'En Yeniler';
   bool isSearching = false;
   final TextEditingController _searchController = TextEditingController();
-  
-  final List<Map<String, dynamic>> products = [
-    {
-      'id': 1,
-      'name': 'Organik Domates',
-      'price': 14.99,
-      'discountPrice': null,
-      'rating': 4.0,
-      'reviewCount': 483,
-      'image': 'https://via.placeholder.com/300x400?text=Domates',
-    },
-    {
-      'id': 2,
-      'name': 'Premium Patates',
-      'price': 12.99,
-      'discountPrice': null,
-      'rating': 4.0,
-      'reviewCount': 142,
-      'image': 'https://via.placeholder.com/300x400?text=Patates',
-    },
-    {
-      'id': 3,
-      'name': 'Taze Soğan',
-      'price': 9.99,
-      'discountPrice': 15.99,
-      'rating': 4.5,
-      'reviewCount': 256,
-      'image': 'https://via.placeholder.com/300x400?text=Sogan',
-    },
-    {
-      'id': 4,
-      'name': 'Yerli Muz',
-      'price': 24.99,
-      'discountPrice': null,
-      'rating': 4.5,
-      'reviewCount': 372,
-      'image': 'https://via.placeholder.com/300x400?text=Muz',
-    },
-    {
-      'id': 5,
-      'name': 'Organik Salatalık',
-      'price': 11.99,
-      'discountPrice': 17.99,
-      'rating': 3.5,
-      'reviewCount': 127,
-      'image': 'https://via.placeholder.com/300x400?text=Salatalik',
-    },
-    {
-      'id': 6,
-      'name': 'Premium Biber',
-      'price': 19.99,
-      'discountPrice': null,
-      'rating': 4.0,
-      'reviewCount': 215,
-      'image': 'https://via.placeholder.com/300x400?text=Biber',
-    },
-  ];
-  
-  // Sıralanmış ürünlerin listesi
+
+  List<Map<String, dynamic>> products = [];
   late List<Map<String, dynamic>> sortedProducts;
-  
-  final Set<int> favoriteProductIds = {};
+  final Set<int> favoriteProductIds = {}; // Backend'den gelen ID'lere göre tutulmalı
   bool isGridView = true;
+  bool isLoading = false;
+  String? errorMessage;
 
   @override
   void initState() {
     super.initState();
-    // Başlangıçta ürünleri sırala
-    sortedProducts = List.from(products);
-    _applySorting();
+    _fetchProducts();
   }
 
-  // Sıralama fonksiyonu
-  void _applySorting() {
+  Future<void> _fetchProducts() async {
     setState(() {
+      isLoading = true;
+      errorMessage = null;
+    });
+
+    try {
+      String url;
+      if (widget.categoryName != null && widget.categoryName!.isNotEmpty) {
+        // Eğer kategori adı varsa, kategoriye özel rotayı kullan
+        url = '${ApiConfig.baseUrl}/products/category/${widget.categoryName}';
+      } else {
+        // Kategori adı yoksa tüm ürünleri çek
+        url = '${ApiConfig.baseUrl}/products';
+      }
+
+      // Güvenli olmayan HTTPS bağlantısı için çözüm (Sadece test ve geliştirme ortamında kullanın!)
+      // Gerçek bir uygulamada geçerli bir SSL sertifikası kullanmalısınız.
+      final client = http.Client();
+      final response = await client.get(Uri.parse(url));
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = jsonDecode(response.body);
+
+        products = data.map<Map<String, dynamic>>((item) {
+          // Backend'den gelen veriye göre uyarlayın.
+          // Ürün ID'sinin `_id` olarak gelmesi beklenir (MongoDB ObjectId).
+          // Favori ID'lerini `int` yerine `String` olarak tutmak daha güvenli olabilir.
+          return {
+            'id': item['_id'], // Backend'den gelen MongoDB ID'sini kullan
+            'name': item['name'],
+            'price': (item['price'] as num).toDouble(),
+            'discountPrice': item['discountPrice'] != null ? (item['discountPrice'] as num).toDouble() : null,
+            // Backend'den gelen resimler genellikle bir liste olduğu için
+            // burada listenin ilk elemanını alıyoruz veya bir varsayılan resim gösteriyoruz.
+            'image': (item['images'] != null && (item['images'] as List).isNotEmpty) ? item['images'][0] : 'https://via.placeholder.com/150', // Varsayılan resim URL'si
+            'rating': item['rating'] != null ? (item['rating'] as num).toDouble() : 0.0, // Backend'de rating alanı yoksa 0.0 olabilir
+            'reviewCount': item['reviewCount'] ?? 0, // Backend'de reviewCount alanı yoksa 0 olabilir
+          };
+        }).toList();
+
+        sortedProducts = List.from(products);
+        _applySorting();
+      } else {
+        errorMessage = 'Ürünler alınırken hata oluştu: ${response.statusCode}. Yanıt: ${response.body}';
+      }
+    } catch (e) {
+      errorMessage = 'Ürünler alınırken hata oluştu: $e';
+    } finally {
+       // client.close(); // HttpClient'ı kapatın (sadece eğer kendiniz yönetiyorsanız)
+    }
+
+    setState(() {
+      isLoading = false;
+    });
+  }
+
+  void _applySorting() {
+    sortedProducts.sort((a, b) {
       switch (selectedSort) {
         case 'Fiyat (Artan)':
-          sortedProducts.sort((a, b) => (a['price'] as double).compareTo(b['price'] as double));
-          break;
+          return a['price'].compareTo(b['price']);
         case 'Fiyat (Azalan)':
-          sortedProducts.sort((a, b) => (b['price'] as double).compareTo(a['price'] as double));
-          break;
+          return b['price'].compareTo(a['price']);
         case 'Alfabetik (A-Z)':
-          sortedProducts.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-          break;
+          return a['name'].compareTo(b['name']);
         case 'Alfabetik (Z-A)':
-          sortedProducts.sort((a, b) => (b['name'] as String).compareTo(a['name'] as String));
-          break;
+          return b['name'].compareTo(a['name']);
         case 'En Çok Satanlar':
-          sortedProducts.sort((a, b) => (b['reviewCount'] as int).compareTo(a['reviewCount'] as int));
-          break;
+          // 'reviewCount' alanı backend'den gelmiyorsa bu sıralama çalışmayabilir.
+          // Varsayılan olarak 0 geldiği için, her zaman 0.compareTo(0) olacaktır.
+          return b['reviewCount'].compareTo(a['reviewCount']);
         case 'En Yeniler':
         default:
-          // En yeniler için id'ye göre sıralanacak (yüksek id = daha yeni)
-          sortedProducts.sort((a, b) => (b['id'] as int).compareTo(a['id'] as int));
-          break;
+          // 'id' yerine MongoDB'deki _id alanı varsa (String)
+          // veya ürünlerin oluşturulma zamanına göre sıralanabilir.
+          // Eğer _id bir ObjectID ise String olarak karşılaştırılabilir.
+          // En yeniler için 'createdAt' gibi bir zaman damgası alanı idealdir.
+          // Varsayılan olarak şimdilik 'id' (MongoDB _id'si) kullanılabilir.
+          return b['id'].compareTo(a['id']);
       }
     });
   }
@@ -176,7 +179,7 @@ class _ProductsPageState extends State<ProductsPage> {
                 },
               )
             : Text(
-                widget.title,
+                widget.title, // Burası artık constructor'dan gelen title'ı kullanır
                 style: const TextStyle(color: Colors.black),
               ),
         leading: IconButton(
@@ -242,7 +245,8 @@ class _ProductsPageState extends State<ProductsPage> {
                     });
                   },
                   itemBuilder: (BuildContext context) {
-                    return sortOptions.map<PopupMenuItem<String>>((String value) {
+                    return sortOptions
+                        .map<PopupMenuItem<String>>((String value) {
                       return PopupMenuItem<String>(
                         value: value,
                         child: Row(
@@ -276,20 +280,41 @@ class _ProductsPageState extends State<ProductsPage> {
               ],
             ),
           ),
-          
-          // Ürün Listesi
+
           Expanded(
-            child: isGridView
-                ? buildGridView()
-                : buildListView(),
+            child: isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : errorMessage != null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(errorMessage!, textAlign: TextAlign.center),
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              onPressed: _fetchProducts,
+                              child: const Text('Tekrar Dene'),
+                            ),
+                          ],
+                        ),
+                      )
+                    : sortedProducts.isEmpty
+                        ? const Center(child: Text('Ürün bulunamadı.'))
+                        : isGridView
+                            ? buildGridView()
+                            : buildListView(),
           ),
         ],
       ),
       bottomNavigationBar: AppFooter(
-        currentIndex: widget.footerIndex, 
+        currentIndex: widget.footerIndex,
         onTabChanged: (index) {
+          // Bu kısım, alt menüye basıldığında ne yapılacağını belirler.
+          // Mevcut sayfadan farklı bir index ise geri gidilmesini sağlar.
+          // Eğer ana navigasyonunuz buysa ve farklı sayfalara yönlenecekseniz,
+          // burayı push replacement ile değiştirebilirsiniz.
           if (index != widget.footerIndex) {
-            Navigator.pop(context);
+            Navigator.pop(context); // Basitçe geri dönmek için
           }
         },
       ),
@@ -325,14 +350,19 @@ class _ProductsPageState extends State<ProductsPage> {
   }
 
   Widget buildProductCard(Map<String, dynamic> product) {
+    // MongoDB _id'si string olduğu için favoriteProductIds Set'ini de String yapmalıyız
     final bool isFavorite = favoriteProductIds.contains(product['id']);
-    final double rating = product['rating'] as double;
-    
+    final double rating = product['rating'] ?? 0.0;
+    final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150'; // Null güvenliği
+
     return GestureDetector(
       onTap: () {
-        Navigator.push(context, MaterialPageRoute(
-          builder: (context) => ProductDetailScreen(productIndex: product['id'] - 1)
-        ));
+        // ProductDetailScreen, productIndex yerine doğrudan product nesnesini alabilir.
+        // Bu daha iyi bir pratik olacaktır.
+        // Navigator.push(context, MaterialPageRoute(
+        //     builder: (context) => ProductDetailScreen(productIndex: product['id'] - 1)));
+        // Veya product['id'] MongoDB _id'si ise, backend'den detay çekmek için onu kullanabilirsiniz.
+        print('Ürün detayına git: ${product['name']}');
       },
       child: Card(
         elevation: 2,
@@ -342,7 +372,6 @@ class _ProductsPageState extends State<ProductsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Ürün resmi ve favori butonu
             Expanded(
               child: Stack(
                 children: [
@@ -350,11 +379,12 @@ class _ProductsPageState extends State<ProductsPage> {
                     decoration: BoxDecoration(
                       color: Colors.grey.shade100,
                       borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(12)
-                      ),
+                          top: Radius.circular(12)),
                       image: DecorationImage(
-                        image: NetworkImage(product['image']),
+                        image: NetworkImage(imageUrl),
                         fit: BoxFit.cover,
+                        onError: (exception, stackTrace) {
+                        },
                       ),
                     ),
                   ),
@@ -388,8 +418,6 @@ class _ProductsPageState extends State<ProductsPage> {
                 ],
               ),
             ),
-            
-            // Ürün bilgileri
             Padding(
               padding: const EdgeInsets.all(8),
               child: Column(
@@ -405,25 +433,21 @@ class _ProductsPageState extends State<ProductsPage> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
-                  
-                  // Yıldız derecelendirmesi
                   Row(
                     children: [
-                      // Generate stars based on rating
                       ...List.generate(5, (i) {
                         if (i < rating.floor()) {
-                          // Full star
-                          return const Icon(Icons.star, color: Colors.amber, size: 16);
+                          return const Icon(Icons.star,
+                              color: Colors.amber, size: 16);
                         } else if (i < rating.ceil() && rating % 1 != 0) {
-                          // Half star
-                          return const Icon(Icons.star_half, color: Colors.amber, size: 16);
+                          return const Icon(Icons.star_half,
+                              color: Colors.amber, size: 16);
                         } else {
-                          // Empty star
-                          return const Icon(Icons.star_border, color: Colors.amber, size: 16);
+                          return const Icon(Icons.star_border,
+                              color: Colors.amber, size: 16);
                         }
                       }),
                       const SizedBox(width: 4),
-                      // Number of reviews
                       Text(
                         "(${product['reviewCount']})",
                         style: TextStyle(
@@ -433,15 +457,12 @@ class _ProductsPageState extends State<ProductsPage> {
                       ),
                     ],
                   ),
-                  
                   const SizedBox(height: 8),
-                  
-                  // İndirimli fiyat (varsa)
                   if (product['discountPrice'] != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
-                        "${product['discountPrice']} TL",
+                        "${product['discountPrice']?.toStringAsFixed(2) ?? '0.00'} TL", // Null güvenliği ve formatlama
                         style: TextStyle(
                           decoration: TextDecoration.lineThrough,
                           color: Colors.grey.shade600,
@@ -449,37 +470,23 @@ class _ProductsPageState extends State<ProductsPage> {
                         ),
                       ),
                     ),
-                  
-                  // Fiyat ve sepete ekle
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "${product['price']} TL",
-                        style: const TextStyle(
+                        "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL", // Null güvenliği ve formatlama
+                        style: TextStyle(
+                          color: Colors.red.shade700,
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
                         ),
                       ),
-                      InkWell(
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.shopping_cart_outlined,
-                            size: 20,
-                            color: Colors.green.shade700,
-                          ),
-                        ),
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("Ürün sepete eklendi")),
-                          );
+                      IconButton(
+                        icon: const Icon(Icons.shopping_cart_outlined),
+                        onPressed: () {
+                          // Sepete ekleme işlemi buraya
                         },
-                      ),
+                      )
                     ],
                   ),
                 ],
@@ -493,167 +500,83 @@ class _ProductsPageState extends State<ProductsPage> {
 
   Widget buildProductListTile(Map<String, dynamic> product) {
     final bool isFavorite = favoriteProductIds.contains(product['id']);
-    final double rating = product['rating'] as double;
-    
-    return GestureDetector(
+    final double rating = product['rating'] ?? 0.0;
+    final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150'; // Null güvenliği
+
+    return ListTile(
       onTap: () {
-        Navigator.push(context, MaterialPageRoute(
-          builder: (context) => ProductDetailScreen(productIndex: product['id'] - 1)
-        ));
+        print('Ürün detayına git: ${product['name']}');
       },
-      child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        child: Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      leading: Image.network(
+        imageUrl,
+        width: 80,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Image.asset('assets/placeholder.png', width: 80, fit: BoxFit.cover); // assets klasörünüze eklemelisiniz
+        },
+      ),
+      title: Text(
+        product['name'],
+        style: const TextStyle(fontWeight: FontWeight.bold),
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              // Ürün resmi
-              Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: SizedBox(
-                      width: 100,
-                      height: 120,
-                      child: Image.network(
-                        product['image'],
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 5,
-                    right: 5,
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          if (isFavorite) {
-                            favoriteProductIds.remove(product['id']);
-                          } else {
-                            favoriteProductIds.add(product['id']);
-                          }
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: isFavorite ? Colors.red : Colors.black54,
-                          size: 18,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 16),
-              
-              // Ürün detayları
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      product['name'],
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    
-                    // Yıldız derecelendirmesi
-                    Row(
-                      children: [
-                        // Generate stars based on rating
-                        ...List.generate(5, (i) {
-                          if (i < rating.floor()) {
-                            // Full star
-                            return const Icon(Icons.star, color: Colors.amber, size: 16);
-                          } else if (i < rating.ceil() && rating % 1 != 0) {
-                            // Half star
-                            return const Icon(Icons.star_half, color: Colors.amber, size: 16);
-                          } else {
-                            // Empty star
-                            return const Icon(Icons.star_border, color: Colors.amber, size: 16);
-                          }
-                        }),
-                        const SizedBox(width: 4),
-                        // Number of reviews
-                        Text(
-                          "(${product['reviewCount']})",
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    
-                    // İndirimli fiyat (varsa)
-                    if (product['discountPrice'] != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text(
-                          "${product['discountPrice']} TL",
-                          style: TextStyle(
-                            decoration: TextDecoration.lineThrough,
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    
-                    // Fiyat ve sepete ekle
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "${product['price']} TL",
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                        InkWell(
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.green.shade50,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.shopping_cart_outlined,
-                              size: 20,
-                              color: Colors.green.shade700,
-                            ),
-                          ),
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text("Ürün sepete eklendi")),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
+              ...List.generate(5, (i) {
+                if (i < rating.floor()) {
+                  return const Icon(Icons.star, color: Colors.amber, size: 16);
+                } else if (i < rating.ceil() && rating % 1 != 0) {
+                  return const Icon(Icons.star_half, color: Colors.amber, size: 16);
+                } else {
+                  return const Icon(Icons.star_border, color: Colors.amber, size: 16);
+                }
+              }),
+              const SizedBox(width: 4),
+              Text(
+                "(${product['reviewCount']})",
+                style: TextStyle(
+                  color: Colors.grey.shade600,
+                  fontSize: 12,
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 4),
+          if (product['discountPrice'] != null)
+            Text(
+              "${product['discountPrice']?.toStringAsFixed(2) ?? '0.00'} TL",
+              style: TextStyle(
+                decoration: TextDecoration.lineThrough,
+                color: Colors.grey.shade600,
+                fontSize: 12,
+              ),
+            ),
+          Text(
+            "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
+            style: TextStyle(
+              color: Colors.red.shade700,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+        ],
+      ),
+      trailing: IconButton(
+        icon: Icon(
+          isFavorite ? Icons.favorite : Icons.favorite_border,
+          color: isFavorite ? Colors.red : Colors.black54,
         ),
+        onPressed: () {
+          setState(() {
+            if (isFavorite) {
+              favoriteProductIds.remove(product['id']);
+            } else {
+              favoriteProductIds.add(product['id']);
+            }
+          });
+        },
       ),
     );
   }

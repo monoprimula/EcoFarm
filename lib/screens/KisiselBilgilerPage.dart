@@ -10,15 +10,13 @@ class KisiselBilgilerPage extends StatefulWidget {
 
 class _KisiselBilgilerPageState extends State<KisiselBilgilerPage> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _adController = TextEditingController(text: "Ahmet");
-  final TextEditingController _soyadController = TextEditingController(text: "Çiftçi");
+  final TextEditingController _adSoyadController = TextEditingController(text: "Ahmet Çiftçi");
   final TextEditingController _telefonController = TextEditingController(text: "0555 123 4567");
   final TextEditingController _emailController = TextEditingController(text: "ahmet@email.com");
 
   @override
   void dispose() {
-    _adController.dispose();
-    _soyadController.dispose();
+    _adSoyadController.dispose();
     _telefonController.dispose();
     _emailController.dispose();
     super.dispose();
@@ -38,9 +36,7 @@ class _KisiselBilgilerPageState extends State<KisiselBilgilerPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const SizedBox(height: 16),
-              _buildTextField(_adController, 'Ad', TextInputType.name),
-              const SizedBox(height: 16),
-              _buildTextField(_soyadController, 'Soyad', TextInputType.name),
+              _buildTextField(_adSoyadController, 'Ad Soyad', TextInputType.name),
               const SizedBox(height: 16),
               _buildTextField(_telefonController, 'Telefon', TextInputType.phone),
               const SizedBox(height: 16),

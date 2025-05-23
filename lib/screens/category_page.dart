@@ -15,10 +15,10 @@ class CategoryPage extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 20,
-            color: Colors.blue, // Mavi renk
+            color: Colors.blue,
           ),
         ),
-        backgroundColor: Color(0xFFA5D6A7), // Arka plan renk ayarlanıyor
+        backgroundColor: Color(0xFFA5D6A7),
         automaticallyImplyLeading: false,
       ),
       bottomNavigationBar: AppFooter(
@@ -26,7 +26,9 @@ class CategoryPage extends StatelessWidget {
         onTabChanged: (index) {
           if (index == 0) {
             Navigator.pushReplacement(
-                context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+              context,
+              MaterialPageRoute(builder: (_) => const HomeScreen()),
+            );
           }
         },
       ),
@@ -36,46 +38,40 @@ class CategoryPage extends StatelessWidget {
           children: const [
             CategoryCard(
               title: "Tohumlar",
-              description:
-                  "Çeşitli bitki ve sebze tohumları ile tarlanızı zenginleştirin.",
-              imagePath: 'assets/images/tohumlar.jpg',
+              description: "Çeşitli bitki ve sebze tohumları ile tarlanızı zenginleştirin.",
+              imagePath: 'assets/image/tohumlar.png',
             ),
             SizedBox(height: 12.0),
             CategoryCard(
               title: "Gübreler",
-              description:
-                  "Organik ve kimyasal gübrelerle veriminizi arttırın.",
-              imagePath: 'assets/images/gubreler.jpg',
+              description: "Organik ve kimyasal gübrelerle veriminizi arttırın.",
+              imagePath: 'assets/image/gubreler.png',
               isReversed: true,
             ),
             SizedBox(height: 12.0),
             CategoryCard(
               title: "Tarım Aletleri",
-              description:
-                  "Modern tarım aletleri ile işlerinizi kolaylaştırın.",
-              imagePath: 'assets/images/tarim_aletleri.jpg',
+              description: "Modern tarım aletleri ile işlerinizi kolaylaştırın.",
+              imagePath: 'assets/image/tarim_aletleri.png',
             ),
             SizedBox(height: 12.0),
             CategoryCard(
               title: "Sulama Ekipmanları",
-              description:
-                  "Etkin sulama için gerekli ekipman ve sistemler.",
-              imagePath: 'assets/images/sulama_ekipmanlari.jpg',
+              description: "Etkin sulama için gerekli ekipman ve sistemler.",
+              imagePath: 'assets/image/sulama_ekipmanlari.png',
               isReversed: true,
             ),
             SizedBox(height: 12.0),
             CategoryCard(
               title: "Bitki Koruma Ürünleri",
-              description:
-                  "Mahsullerinizi zararlılardan koruyun.",
-              imagePath: 'assets/images/bitki_koruma.jpg',
+              description: "Mahsullerinizi zararlılardan koruyun.",
+              imagePath: 'assets/image/bitki_koruma.png',
             ),
             SizedBox(height: 12.0),
             CategoryCard(
               title: "Organik Ürünler",
-              description:
-                  "Doğal ve organik tarım ürünleri ile tanışın.",
-              imagePath: 'assets/images/organik_urunler.jpg',
+              description: "Doğal ve organik tarım ürünleri ile tanışın.",
+              imagePath: 'assets/image/organik_urunler.png',
               isReversed: true,
             ),
           ],
@@ -127,15 +123,16 @@ class CategoryCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Row(
-            children:
-                isReversed ? _buildContent().reversed.toList() : _buildContent(),
+            children: isReversed
+                ? _buildContent(context).reversed.toList()
+                : _buildContent(context),
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildContent() {
+  List<Widget> _buildContent(BuildContext context) {
     return [
       Expanded(
         flex: 5,
@@ -191,12 +188,45 @@ class CategoryCard extends StatelessWidget {
         flex: 5,
         child: Stack(
           children: [
+            // Arka planda her zaman bir renk göster
+            Container(color: Colors.grey.shade100),
+            
+            // Resim yüklemesi
             Positioned.fill(
               child: Image.asset(
                 imagePath,
                 fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  // Hata mesajını konsola yazdır
+                  print('Resim yükleme hatası: $error');
+                  print('Dosya yolu: $imagePath');
+                  
+                  // Hata durumunda gri arka plan ve hata mesajı göster
+                  return Container(
+                    color: Colors.grey.shade200,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.image_not_supported, color: Colors.grey[500], size: 36),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Resim Yüklenemedi',
+                          style: TextStyle(color: Colors.grey[700]),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          imagePath,
+                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ),
+            
+            // Gradient overlay
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

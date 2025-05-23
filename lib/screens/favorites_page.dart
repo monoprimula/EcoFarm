@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'app_footer.dart';
 import 'home_screen.dart';
 import 'category_page.dart';
@@ -14,61 +18,57 @@ class FavoritesPage extends StatefulWidget {
 }
 
 class _FavoritesPageState extends State<FavoritesPage> {
-  final List<Map<String, dynamic>> favoriteProducts = [
-    {
-      "name": "Organik Domates",
-      "price": 14.99,
-      "rating": 4.0,
-      "reviewCount": 483,
-      "isFavorite": true
-    },
-    {
-      "name": "Premium Patates",
-      "price": 12.99,
-      "rating": 4.0,
-      "reviewCount": 142,
-      "isFavorite": true
-    },
-    {
-      "name": "Taze Soğan",
-      "price": 9.99,
-      "rating": 4.5,
-      "reviewCount": 256,
-      "isFavorite": true
-    },
-    {
-      "name": "Yeşil Elma",
-      "price": 11.99,
-      "rating": 3.5,
-      "reviewCount": 178,
-      "isFavorite": true
-    },
-    {
-      "name": "Yerli Çilek",
-      "price": 29.99,
-      "rating": 5.0,
-      "reviewCount": 89,
-      "isFavorite": true
-    },
-    {
-      "name": "Organik Havuç",
-      "price": 8.99,
-      "rating": 3.5,
-      "reviewCount": 203,
-      "isFavorite": true
-    },
-  ];
+  List<dynamic> favoriteProducts = [];
+  bool isLoading = true;
+  final String baseUrl = "http://192.168.245.144:5000"; 
 
-  void _removeFromFavorites(int index) {
-    setState(() {
-      favoriteProducts.removeAt(index);
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text("Ürün favorilerden çıkarıldı"),
-        duration: Duration(seconds: 1),
-      ),
-    );
+  @override
+  void initState() {
+    super.initState();
+    fetchFavorites();
+  }
+
+  Future<void> fetchFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString("userId"); // Kayıt olurken/token alırken saklanmalı
+
+    if (userId == null) return;
+
+    try {
+      final res = await http.get(Uri.parse("$baseUrl/api/favorites/$userId"));
+      if (res.statusCode == 200) {
+        setState(() {
+          favoriteProducts = json.decode(res.body);
+          isLoading = false;
+        });
+      } else {
+        debugPrint("Favoriler alınamadı: ${res.body}");
+        setState(() => isLoading = false);
+      }
+    } catch (e) {
+      debugPrint("Hata: $e");
+      setState(() => isLoading = false);
+    }
+  }
+
+  Future<void> removeFromFavorites(String productId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final userId = prefs.getString("userId");
+
+    if (userId == null) return;
+
+    final res = await http.delete(Uri.parse("$baseUrl/api/favorites/$userId/$productId"));
+
+    if (res.statusCode == 200) {
+      setState(() {
+        favoriteProducts.removeWhere((item) => item["product"]["_id"] == productId);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Ürün favorilerden çıkarıldı")),
+      );
+    } else {
+      debugPrint("Favori silinemedi: ${res.body}");
+    }
   }
 
   @override
@@ -76,91 +76,62 @@ class _FavoritesPageState extends State<FavoritesPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          "Favorilerim",  // Düzeltildi
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-            color: Colors.blue, // Mavi renk
-          ),
+          "Favorilerim",
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, color: Colors.blue),
         ),
-        backgroundColor: Color(0xFFA5D6A7), // AppBar arka plan rengi
+        backgroundColor: const Color(0xFFA5D6A7),
         automaticallyImplyLeading: false,
       ),
-      body: CustomScrollView(
-        slivers: [
-          if (favoriteProducts.isEmpty)
-            const SliverFillRemaining(
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.favorite_border,
-                      size: 80,
-                      color: Colors.grey,
-                    ),
-                    SizedBox(height: 16),
-                    Text(
-                      "Henüz favori ürün eklemediniz",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey,
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : favoriteProducts.isEmpty
+              ? const Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.favorite_border, size: 80, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text("Henüz favori ürün yok", style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey)),
+                      SizedBox(height: 8),
+                      Text(
+                        "Beğendiğiniz ürünleri favorilere ekleyerek\ndaha sonra kolayca ulaşabilirsiniz",
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14, color: Colors.grey),
                       ),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: GridView.builder(
+                    itemCount: favoriteProducts.length,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      mainAxisSpacing: 16,
+                      crossAxisSpacing: 16,
+                      childAspectRatio: 0.65,
                     ),
-                    SizedBox(height: 8),
-                    Text(
-                      "Beğendiğiniz ürünleri favorilere ekleyerek\ndaha sonra kolayca ulaşabilirsiniz",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey,
-                      ),
-                    ),
-                  ],
+                    itemBuilder: (context, index) {
+                      final product = favoriteProducts[index]["product"];
+                      return _buildFavoriteItem(context, product);
+                    },
+                  ),
                 ),
-              ),
-            ),
-          if (favoriteProducts.isNotEmpty)
-            SliverPadding(
-              padding: const EdgeInsets.all(16),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 16,
-                  childAspectRatio: 0.65,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final product = favoriteProducts[index];
-                    return _buildFavoriteItem(context, product, index);
-                  },
-                  childCount: favoriteProducts.length,
-                ),
-              ),
-            ),
-        ],
-      ),
       bottomNavigationBar: AppFooter(
         currentIndex: 2,
         onTabChanged: (index) {
           switch (index) {
             case 0:
-              Navigator.pushReplacement(
-                  context, MaterialPageRoute(builder: (_) => const HomeScreen()));
+              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomeScreen()));
               break;
             case 1:
-              Navigator.pushReplacement(
-                  context, MaterialPageRoute(builder: (_) => const CategoryPage()));
+              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const CategoryPage()));
               break;
             case 3:
-              Navigator.pushReplacement(
-                  context, MaterialPageRoute(builder: (_) => const CartPage()));
+              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const CartPage()));
               break;
             case 4:
-              Navigator.pushReplacement(
-                  context, MaterialPageRoute(builder: (_) => const ProfilePage()));
+              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const ProfilePage()));
               break;
           }
         },
@@ -168,22 +139,14 @@ class _FavoritesPageState extends State<FavoritesPage> {
     );
   }
 
-  Widget _buildFavoriteItem(
-      BuildContext context, Map<String, dynamic> product, int index) {
+  Widget _buildFavoriteItem(BuildContext context, dynamic product) {
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ProductDetailScreen(productIndex: index),
-          ),
-        );
+        Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(productIndex: 0)));
       },
       child: Card(
         elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -193,27 +156,18 @@ class _FavoritesPageState extends State<FavoritesPage> {
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.grey.shade100,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(12),
-                      ),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
                     ),
                   ),
                   Positioned(
                     top: 8,
                     right: 8,
                     child: InkWell(
-                      onTap: () => _removeFromFavorites(index),
+                      onTap: () => removeFromFavorites(product["_id"]),
                       child: Container(
                         padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.favorite,
-                          color: Colors.red,
-                          size: 22,
-                        ),
+                        decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                        child: const Icon(Icons.favorite, color: Colors.red, size: 22),
                       ),
                     ),
                   ),
@@ -226,74 +180,15 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    product['name'],
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                    ),
+                    product['name'] ?? "Ürün",
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      ...List.generate(5, (i) {
-                        double rating = product['rating'];
-                        if (i < rating.floor()) {
-                          return const Icon(Icons.star,
-                              color: Colors.amber, size: 16);
-                        } else if (i < rating.ceil() && rating % 1 != 0) {
-                          return const Icon(Icons.star_half,
-                              color: Colors.amber, size: 16);
-                        } else {
-                          return const Icon(Icons.star_border,
-                              color: Colors.amber, size: 16);
-                        }
-                      }),
-                      const SizedBox(width: 4),
-                      Text(
-                        "(${product['reviewCount']})",
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "${product['price'].toStringAsFixed(2)} TL",
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                      InkWell(
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.shopping_cart_outlined,
-                            size: 20,
-                            color: Colors.green.shade700,
-                          ),
-                        ),
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text("Ürün sepete eklendi"),
-                              duration: Duration(seconds: 1),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
+                  Text(
+                    "${product['price']} TL",
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                 ],
               ),

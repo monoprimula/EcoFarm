@@ -1,6 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+
+import '../config/api_config.dart';
 import 'category_page.dart';
-import 'search_page.dart'; // SearchPage sınıfını buraya ekliyoruz
+import 'search_page.dart';
 import 'product_detail_screen.dart';
 import 'app_footer.dart';
 import 'products_page.dart';
@@ -50,22 +54,22 @@ class HomeScreen extends StatelessWidget {
                 ],
               ),
               child: TextField(
-                    onSubmitted: (value) {
-                      if (value.isNotEmpty) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SearchPage(query: value), // SearchPage'e yönlendiriyoruz
-                          ),
-                        );
-                      }
-                    },
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search, color: Colors.green),
-                    hintText: 'Ürünleri arayın',
-                    border: InputBorder.none,
-                  ),
+                onSubmitted: (value) {
+                  if (value.isNotEmpty) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SearchPage(query: value),
+                      ),
+                    );
+                  }
+                },
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search, color: Colors.green),
+                  hintText: 'Ürünleri arayın',
+                  border: InputBorder.none,
                 ),
+              ),
             ),
           ),
           SliverPadding(
@@ -106,11 +110,11 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           const SectionTitle(title: "Popüler Ürünler"),
-          const ProductSliverGrid(),
+          ProductSliverGrid(apiUrl: ApiConfig.getProductsUrl(sort: 'popularity')),
           const SectionTitle(title: "Sana Özel Ürünler"),
-          const ProductSliverGrid(offset: 5),
+          ProductSliverGrid(apiUrl: ApiConfig.getProductsUrl(filter: 'special')),
           const SectionTitle(title: "Ziyaretlerinden Esinlendik"),
-          const ProductSliverGrid(offset: 10),
+          ProductSliverGrid(apiUrl: ApiConfig.getProductsUrl(filter: 'inspired')),
           const SliverToBoxAdapter(child: SizedBox(height: 20)),
         ],
       ),
@@ -184,18 +188,80 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-class ProductSliverGrid extends StatelessWidget {
-  final int offset;
-  const ProductSliverGrid({super.key, this.offset = 0});
+class ProductSliverGrid extends StatefulWidget {
+  final String apiUrl;
+  const ProductSliverGrid({super.key, required this.apiUrl});
+
+  @override
+  _ProductSliverGridState createState() => _ProductSliverGridState();
+}
+
+class _ProductSliverGridState extends State<ProductSliverGrid> {
+  List products = [];
+  bool isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchProducts();
+  }
+
+  Future<void> fetchProducts() async {
+    try {
+      final response = await http.get(Uri.parse(widget.apiUrl)).timeout(
+        Duration(milliseconds: ApiConfig.apiTimeout),
+        onTimeout: () {
+          if (ApiConfig.debugMode) {
+            print('API çağrısı zaman aşımına uğradı: ${widget.apiUrl}');
+          }
+          throw Exception('Timeout');
+        },
+      );
+      if (response.statusCode == 200) {
+        setState(() {
+          products = json.decode(response.body);
+          isLoading = false;
+        });
+      } else {
+        setState(() {
+          isLoading = false;
+        });
+        if (ApiConfig.debugMode) {
+          print('API çağrısı hata verdi: ${response.statusCode}');
+        }
+      }
+    } catch (e) {
+      setState(() {
+        isLoading = false;
+      });
+      if (ApiConfig.debugMode) {
+        print('API çağrısı sırasında hata oluştu: $e');
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return const SliverToBoxAdapter(
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (products.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: Center(child: Text("Ürün bulunamadı")),
+      );
+    }
+
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       sliver: SliverGrid(
         delegate: SliverChildBuilderDelegate(
-          (context, idx) => ModernProductItem(index: idx + offset),
-          childCount: 4,
+          (context, idx) {
+            final product = products[idx];
+            return ModernProductItem(product: product, index: idx);
+          },
+          childCount: products.length,
         ),
         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
@@ -209,8 +275,9 @@ class ProductSliverGrid extends StatelessWidget {
 }
 
 class ModernProductItem extends StatefulWidget {
+  final Map product;
   final int index;
-  const ModernProductItem({required this.index, super.key});
+  const ModernProductItem({required this.product, required this.index, super.key});
 
   @override
   _ModernProductItemState createState() => _ModernProductItemState();
@@ -221,42 +288,25 @@ class _ModernProductItemState extends State<ModernProductItem> {
 
   @override
   Widget build(BuildContext context) {
-    final List<String> productNames = [
-      "Organik Domates", "Premium Patates", "Taze Soğan", "Yeşil Elma",
-      "Yerli Çilek", "Organik Havuç", "Kıvırcık Marul", "Beyaz Lahana",
-      "Yeşil Biber", "Sarı Limon", "Yerli Muz", "Taze Ispanak",
-      "Kırmızı Elma", "Yerli Portakal", "Siyah Üzüm"
-    ];
-    final List<double> prices = [
-      14.99, 12.99, 9.99, 11.99,
-      29.99, 8.99, 7.99, 10.99,
-      15.99, 19.99, 24.99, 13.99,
-      16.99, 11.99, 22.99
-    ];
-    final List<double> ratings = [
-      4.0, 4.0, 4.5, 3.5,
-      5.0, 3.5, 4.0, 3.0,
-      4.5, 4.0, 4.5, 3.0,
-      4.0, 3.5, 4.5
-    ];
-    final List<int> reviewCounts = [
-      483, 142, 256, 178,
-      89, 203, 122, 74,
-      168, 221, 95, 135,
-      287, 175, 93
-    ];
-    final int index = widget.index;
-    final productName = index < productNames.length ? productNames[index] : "Ürün Adı";
-    final price = index < prices.length ? prices[index] : 59.90;
-    final rating = index < ratings.length ? ratings[index] : 4.0;
-    final reviewCount = index < reviewCounts.length ? reviewCounts[index] : 0;
+    final product = widget.product;
+    final productName = product['name'] ?? "Ürün Adı";
+    final price = product['price'] != null ? (product['price'] as num).toDouble() : 0.0;
+    final discountPrice = product['discountPrice'] != null
+        ? (product['discountPrice'] as num).toDouble()
+        : null;
+    final images = product['images'] as List<dynamic>? ?? [];
+    final imageUrl = images.isNotEmpty ? images[0] : null;
+
+    final rating = product['rating'] != null ? (product['rating'] as num).toDouble() : 4.0;
+    final reviewCount = product['reviewCount'] ?? 0;
 
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(
-              builder: (_) => ProductDetailScreen(productIndex: index)),
+            builder: (_) => ProductDetailScreen(productIndex: widget.index),
+          ),
         );
       },
       child: Card(
@@ -273,117 +323,91 @@ class _ModernProductItemState extends State<ModernProductItem> {
                   Container(
                     decoration: BoxDecoration(
                       color: Colors.grey.shade100,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(12)
-                      ),
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                      image: imageUrl != null
+                          ? DecorationImage(
+                              image: NetworkImage(imageUrl),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
                     ),
                   ),
+                  if (discountPrice != null)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade400,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          "İndirim",
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: InkWell(
-                      onTap: () {
+                    child: IconButton(
+                      icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border,
+                          color: Colors.redAccent),
+                      onPressed: () {
                         setState(() {
                           isFavorite = !isFavorite;
                         });
-
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(isFavorite
-                                ? "Favorilere eklendi"
-                                : "Favorilerden çıkarıldı"),
-                            duration: const Duration(seconds: 1),
-                          ),
-                        );
                       },
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: isFavorite ? Colors.red : Colors.black54,
-                          size: 22,
-                        ),
-                      ),
                     ),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.all(6.0),
+              child: Text(
+                productName,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
                 children: [
                   Text(
-                    productName,
-                    style: const TextStyle(
+                    '${price.toStringAsFixed(2)} ₺',
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      color: discountPrice != null ? Colors.grey : Colors.black,
+                      decoration: discountPrice != null
+                          ? TextDecoration.lineThrough
+                          : TextDecoration.none,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      ...List.generate(5, (i) {
-                        if (i < rating.floor()) {
-                          return const Icon(Icons.star, color: Colors.amber, size: 16);
-                        } else if (i < rating.ceil() && rating % 1 != 0) {
-                          return const Icon(Icons.star_half, color: Colors.amber, size: 16);
-                        } else {
-                          return const Icon(Icons.star_border, color: Colors.amber, size: 16);
-                        }
-                      }),
-                      const SizedBox(width: 4),
-                      Text(
-                        "($reviewCount)",
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "${price.toStringAsFixed(2)} TL",
+                  if (discountPrice != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text(
+                        '${discountPrice.toStringAsFixed(2)} ₺',
                         style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                            fontWeight: FontWeight.bold, color: Colors.green),
                       ),
-                      InkWell(
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.green.shade50,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.shopping_cart_outlined,
-                            size: 20,
-                            color: Colors.green.shade700,
-                          ),
-                        ),
-                        onTap: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text("Ürün sepete eklendi"),
-                              duration: Duration(seconds: 1),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: Row(
+                children: [
+                  Icon(Icons.star, color: Colors.amber, size: 16),
+                  const SizedBox(width: 4),
+                  Text(rating.toStringAsFixed(1)),
+                  const SizedBox(width: 8),
+                  Text('($reviewCount)'),
                 ],
               ),
             ),

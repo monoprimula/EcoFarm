@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'screens/login_screen.dart';
 import 'constants.dart';
 
-void main() {
+void main() async {
+  // Widget binding'i initialize et
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // .env dosyasını yükle
+  await dotenv.load(fileName: ".env");
+  
+  // Uygulamayı başlat
   runApp(const MyApp());
 }
 
