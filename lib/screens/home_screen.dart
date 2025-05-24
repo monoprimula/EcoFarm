@@ -110,11 +110,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           const SectionTitle(title: "Popüler Ürünler"),
-          ProductSliverGrid(apiUrl: ApiConfig.getProductsUrl(sort: 'popularity')),
-          const SectionTitle(title: "Sana Özel Ürünler"),
-          ProductSliverGrid(apiUrl: ApiConfig.getProductsUrl(filter: 'special')),
-          const SectionTitle(title: "Ziyaretlerinden Esinlendik"),
-          ProductSliverGrid(apiUrl: ApiConfig.getProductsUrl(filter: 'inspired')),
+          ProductSliverGrid(apiUrl: ApiConfig.getProductsUrl(sort: 'popularity'), maxProducts: 4),
           const SliverToBoxAdapter(child: SizedBox(height: 20)),
         ],
       ),
@@ -190,7 +186,8 @@ class SectionTitle extends StatelessWidget {
 
 class ProductSliverGrid extends StatefulWidget {
   final String apiUrl;
-  const ProductSliverGrid({super.key, required this.apiUrl});
+  final int? maxProducts;
+  const ProductSliverGrid({super.key, required this.apiUrl, this.maxProducts});
 
   @override
   _ProductSliverGridState createState() => _ProductSliverGridState();
@@ -218,8 +215,12 @@ class _ProductSliverGridState extends State<ProductSliverGrid> {
         },
       );
       if (response.statusCode == 200) {
+        List fetchedProducts = json.decode(response.body);
         setState(() {
-          products = json.decode(response.body);
+          // Eğer maxProducts belirtilmişse, listeyi sınırla
+          products = widget.maxProducts != null 
+              ? fetchedProducts.take(widget.maxProducts!).toList()
+              : fetchedProducts;
           isLoading = false;
         });
       } else {

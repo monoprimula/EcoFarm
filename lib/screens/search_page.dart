@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import '../config/api_config.dart';
 import 'app_footer.dart';
 import 'product_detail_screen.dart';
 
@@ -33,82 +36,6 @@ class _SearchPageState extends State<SearchPage> {
   
   String selectedSort = 'En Yeniler';
   
-  // Örnek ürün verileri - gerçek uygulamada bu veri API'dan çekilebilir
-  final List<Map<String, dynamic>> allProducts = [
-    {
-      'id': 1,
-      'name': 'Organik Domates',
-      'price': 14.99,
-      'discountPrice': null,
-      'rating': 4.0,
-      'reviewCount': 483,
-      'image': 'https://via.placeholder.com/300x400?text=Domates',
-    },
-    {
-      'id': 2,
-      'name': 'Premium Patates',
-      'price': 12.99,
-      'discountPrice': null,
-      'rating': 4.0,
-      'reviewCount': 142,
-      'image': 'https://via.placeholder.com/300x400?text=Patates',
-    },
-    {
-      'id': 3,
-      'name': 'Taze Soğan',
-      'price': 9.99,
-      'discountPrice': 15.99,
-      'rating': 4.5,
-      'reviewCount': 256,
-      'image': 'https://via.placeholder.com/300x400?text=Sogan',
-    },
-    {
-      'id': 4,
-      'name': 'Yerli Muz',
-      'price': 24.99,
-      'discountPrice': null,
-      'rating': 4.5,
-      'reviewCount': 372,
-      'image': 'https://via.placeholder.com/300x400?text=Muz',
-    },
-    {
-      'id': 5,
-      'name': 'Organik Salatalık',
-      'price': 11.99,
-      'discountPrice': 17.99,
-      'rating': 3.5,
-      'reviewCount': 127,
-      'image': 'https://via.placeholder.com/300x400?text=Salatalik',
-    },
-    {
-      'id': 6,
-      'name': 'Premium Biber',
-      'price': 19.99,
-      'discountPrice': null,
-      'rating': 4.0,
-      'reviewCount': 215,
-      'image': 'https://via.placeholder.com/300x400?text=Biber',
-    },
-    {
-      'id': 7,
-      'name': 'Organik Elma',
-      'price': 16.99,
-      'discountPrice': 21.99,
-      'rating': 4.7,
-      'reviewCount': 329,
-      'image': 'https://via.placeholder.com/300x400?text=Elma',
-    },
-    {
-      'id': 8,
-      'name': 'Taze Portakal',
-      'price': 18.99,
-      'discountPrice': null,
-      'rating': 4.2,
-      'reviewCount': 187,
-      'image': 'https://via.placeholder.com/300x400?text=Portakal',
-    },
-  ];
-  
   List<Map<String, dynamic>> searchResults = [];
   final Set<int> favoriteProductIds = {};
   bool isGridView = true;
@@ -120,7 +47,9 @@ class _SearchPageState extends State<SearchPage> {
     _searchController = TextEditingController(text: widget.query);
     currentQuery = widget.query;
     _isSearchFieldVisible = widget.query.isNotEmpty;
-    _performSearch();
+    if (currentQuery.isNotEmpty) {
+      _performSearch();
+    }
   }
 
   @override
@@ -129,35 +58,84 @@ class _SearchPageState extends State<SearchPage> {
     super.dispose();
   }
 
-  void _performSearch() {
+  Future<void> _performSearch() async {
+    if (currentQuery.isEmpty) {
+      setState(() {
+        searchResults = [];
+        isLoading = false;
+      });
+      return;
+    }
+
     setState(() {
       isLoading = true;
     });
-    
-    // Gerçek bir uygulamada burada API çağrısı yapılabilir
-    // API çağrısını simüle etmek için gecikmeli işlem
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (currentQuery.isEmpty) {
+
+    try {
+      final searchUrl = 'https://e-ticaret-backend.onrender.com/api/products/search?searchTerm=${Uri.encodeComponent(currentQuery)}';
+      
+      final response = await http.get(Uri.parse(searchUrl)).timeout(
+        Duration(milliseconds: ApiConfig.apiTimeout),
+        onTimeout: () {
+          if (ApiConfig.debugMode) {
+            print('Search API çağrısı zaman aşımına uğradı: $searchUrl');
+          }
+          throw Exception('Timeout');
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        final List<Map<String, dynamic>> products = data.map((item) => {
+          'id': item['id'] ?? 0,
+          'name': item['name'] ?? 'Ürün Adı',
+          'price': item['price'] != null ? (item['price'] as num).toDouble() : 0.0,
+          'discountPrice': item['discountPrice'] != null ? (item['discountPrice'] as num).toDouble() : null,
+          'rating': item['rating'] != null ? (item['rating'] as num).toDouble() : 4.0,
+          'reviewCount': item['reviewCount'] ?? 0,
+          'images': item['images'] ?? [],
+        }).toList();
+
+        // API'den gelen ürünlere image URL'si ekle
+        for (var product in products) {
+          final images = product['images'] as List<dynamic>;
+          product['image'] = images.isNotEmpty ? images[0] : 'https://via.placeholder.com/300x400?text=Ürün';
+        }
+
+        // Sıralama işlemi
+        _sortResults(products);
+        
+        setState(() {
+          searchResults = products;
+          isLoading = false;
+        });
+      } else {
         setState(() {
           searchResults = [];
           isLoading = false;
         });
-        return;
+        if (ApiConfig.debugMode) {
+          print('Search API çağrısı hata verdi: ${response.statusCode}');
+        }
       }
-      
-      // Ürünleri filtrele
-      final filtered = allProducts.where((product) {
-        return product['name'].toString().toLowerCase().contains(currentQuery.toLowerCase());
-      }).toList();
-      
-      // Sıralama işlemi
-      _sortResults(filtered);
-      
+    } catch (e) {
       setState(() {
-        searchResults = filtered;
+        searchResults = [];
         isLoading = false;
       });
-    });
+      if (ApiConfig.debugMode) {
+        print('Search API çağrısı sırasında hata oluştu: $e');
+      }
+      // Kullanıcıya hata mesajı göster
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Arama sırasında bir hata oluştu. Lütfen tekrar deneyin.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   // Sıralama işlemini gerçekleştiren metot
@@ -193,7 +171,7 @@ class _SearchPageState extends State<SearchPage> {
         // Arama alanı kapatıldığında, arama metnini temizle
         _searchController.clear();
         currentQuery = '';
-        _performSearch();
+        searchResults = [];
       } else {
         // Arama alanı açıldığında, odaklanmak için bekle
         Future.delayed(const Duration(milliseconds: 100), () {
@@ -312,11 +290,14 @@ class _SearchPageState extends State<SearchPage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '"$currentQuery" için sonuçlar',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                  Expanded(
+                    child: Text(
+                      '"$currentQuery" için sonuçlar',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   Text(
@@ -421,8 +402,8 @@ class _SearchPageState extends State<SearchPage> {
                   _searchController.clear();
                   setState(() {
                     currentQuery = '';
+                    searchResults = [];
                   });
-                  _performSearch();
                 },
               )
             : null,
@@ -500,9 +481,34 @@ class _SearchPageState extends State<SearchPage> {
                       image: DecorationImage(
                         image: NetworkImage(product['image']),
                         fit: BoxFit.cover,
+                        onError: (exception, stackTrace) {
+                          // Resim yüklenemezse placeholder göster
+                        },
                       ),
                     ),
+                    child: product['image'] == 'https://via.placeholder.com/300x400?text=Ürün'
+                        ? const Center(
+                            child: Icon(Icons.image_not_supported, 
+                                      color: Colors.grey, size: 50),
+                          )
+                        : null,
                   ),
+                  if (product['discountPrice'] != null)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade400,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          "İndirim",
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 8,
                     right: 8,
@@ -546,7 +552,7 @@ class _SearchPageState extends State<SearchPage> {
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
                     ),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
@@ -581,30 +587,33 @@ class _SearchPageState extends State<SearchPage> {
                   
                   const SizedBox(height: 8),
                   
-                  // İndirimli fiyat (varsa)
-                  if (product['discountPrice'] != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
-                      child: Text(
-                        "${product['discountPrice']} TL",
-                        style: TextStyle(
-                          decoration: TextDecoration.lineThrough,
-                          color: Colors.grey.shade600,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  
                   // Fiyat ve sepete ekle
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        "${product['price']} TL",
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // İndirimli fiyat (varsa)
+                          if (product['discountPrice'] != null)
+                            Text(
+                              "${product['price'].toStringAsFixed(2)} ₺",
+                              style: TextStyle(
+                                decoration: TextDecoration.lineThrough,
+                                color: Colors.grey.shade600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          // Asıl fiyat
+                          Text(
+                            "${(product['discountPrice'] ?? product['price']).toStringAsFixed(2)} ₺",
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: product['discountPrice'] != null ? Colors.green : Colors.black,
+                            ),
+                          ),
+                        ],
                       ),
                       InkWell(
                         child: Container(
@@ -665,12 +674,41 @@ class _SearchPageState extends State<SearchPage> {
                     child: SizedBox(
                       width: 100,
                       height: 120,
-                      child: Image.network(
-                        product['image'],
-                        fit: BoxFit.cover,
-                      ),
+                      child: product['image'] == 'https://via.placeholder.com/300x400?text=Ürün'
+                          ? Container(
+                              color: Colors.grey.shade100,
+                              child: const Icon(Icons.image_not_supported, 
+                                              color: Colors.grey, size: 50),
+                            )
+                          : Image.network(
+                              product['image'],
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  color: Colors.grey.shade100,
+                                  child: const Icon(Icons.image_not_supported, 
+                                                  color: Colors.grey, size: 50),
+                                );
+                              },
+                            ),
                     ),
                   ),
+                  if (product['discountPrice'] != null)
+                    Positioned(
+                      top: 5,
+                      left: 5,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade400,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          "İndirim",
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 10),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 5,
                     right: 5,
@@ -747,30 +785,33 @@ class _SearchPageState extends State<SearchPage> {
                     ),
                     const SizedBox(height: 8),
                     
-                    // İndirimli fiyat (varsa)
-                    if (product['discountPrice'] != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: Text(
-                          "${product['discountPrice']} TL",
-                          style: TextStyle(
-                            decoration: TextDecoration.lineThrough,
-                            color: Colors.grey.shade600,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                    
                     // Fiyat ve sepete ekle
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          "${product['price']} TL",
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // İndirimli fiyat (varsa)
+                            if (product['discountPrice'] != null)
+                              Text(
+                                "${product['price'].toStringAsFixed(2)} ₺",
+                                style: TextStyle(
+                                  decoration: TextDecoration.lineThrough,
+                                  color: Colors.grey.shade600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            // Asıl fiyat
+                            Text(
+                              "${(product['discountPrice'] ?? product['price']).toStringAsFixed(2)} ₺",
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: product['discountPrice'] != null ? Colors.green : Colors.black,
+                              ),
+                            ),
+                          ],
                         ),
                         InkWell(
                           child: Container(
