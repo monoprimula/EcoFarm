@@ -4,8 +4,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 
 import '../constants.dart';
-import 'home_screen.dart';
-import '../services/user_service.dart'; // EKLENDİ
+import '../services/user_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -16,11 +15,17 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   final TextEditingController nameController = TextEditingController();
-  final TextEditingController phoneController = TextEditingController(); // Backend’e gönderilmiyor ama UI'da var
+  final TextEditingController phoneController = TextEditingController();
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+  bool _isLoading = false;
+  String _selectedRole = 'customer'; // Default role
 
   Future<void> registerUser() async {
+    setState(() {
+      _isLoading = true;
+    });
+
     const url = 'https://e-ticaret-backend.onrender.com/api/auth/register';
     try {
       final response = await http.post(
@@ -30,20 +35,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
           'username': nameController.text,
           'email': emailController.text,
           'password': passwordController.text,
-          'role': 'customer',
+          'role': _selectedRole,
         }),
       );
 
       if (response.statusCode == 201) {
         final data = jsonDecode(response.body);
 
-        // Kullanıcı bilgilerini kaydet
+        // Save user info
         await UserService.saveUserInfo(data['user']);
 
-        print('Kayıt başarılı: ${data['token']}');
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (context) => const HomeScreen()),
+        // Show success message
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Kayıt başarılı! ${_selectedRole == 'customer' ? 'Müşteri' : 'Satıcı'} olarak kaydoldunuz!'),
+            backgroundColor: Colors.green,
+            duration: const Duration(seconds: 2),
+          ),
         );
       } else {
         final error = jsonDecode(response.body);
@@ -51,6 +59,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     } catch (e) {
       _showError('Bir hata oluştu: $e');
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
     }
   }
 
@@ -132,6 +144,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   border: const OutlineInputBorder(),
                 ),
               ),
+              const SizedBox(height: 20),
+              DropdownButtonFormField<String>(
+                value: _selectedRole,
+                decoration: InputDecoration(
+                  prefixIcon: Icon(Icons.group, color: primaryColor),
+                  labelText: 'Rol Seçin',
+                  border: const OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'customer', child: Text('Müşteri')),
+                  DropdownMenuItem(value: 'seller', child: Text('Satıcı')),
+                ],
+                onChanged: (value) {
+                  setState(() {
+                    _selectedRole = value!;
+                  });
+                },
+              ),
               const SizedBox(height: 30),
               SizedBox(
                 width: double.infinity,
@@ -140,8 +170,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     backgroundColor: primaryColor,
                     padding: const EdgeInsets.symmetric(vertical: 15),
                   ),
-                  onPressed: registerUser,
-                  child: const Text('İLERLE', style: TextStyle(color: Colors.white)),
+                  onPressed: _isLoading ? null : registerUser,
+                  child: _isLoading
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Text('İLERLE', style: TextStyle(color: Colors.white)),
                 ),
               ),
               const SizedBox(height: 20),
