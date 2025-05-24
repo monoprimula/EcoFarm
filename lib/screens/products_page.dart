@@ -7,6 +7,7 @@ import 'app_footer.dart';
 import 'product_detail_screen.dart';
 import 'search_page.dart';
 import '../config/api_config.dart';
+import '../services/user_service.dart';
 
 class ProductsPage extends StatefulWidget {
   final String title;
@@ -42,6 +43,7 @@ class _ProductsPageState extends State<ProductsPage> {
   late List<Map<String, dynamic>> sortedProducts;
   final Set<String> favoriteProductIds = {};
   final Map<String, bool> favoriteLoadingStates = {};
+  final Map<String, bool> cartLoadingStates = {};
   bool isGridView = true;
   bool isLoading = false;
   String? errorMessage;
@@ -56,8 +58,7 @@ class _ProductsPageState extends State<ProductsPage> {
 
   Future<void> _loadUserId() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      userId = prefs.getString('userId');
+      userId = await UserService.getUserId();
       if (ApiConfig.debugMode) {
         print('User ID loaded: $userId');
       }
@@ -245,6 +246,103 @@ class _ProductsPageState extends State<ProductsPage> {
       // Loading durumunu bitir
       setState(() {
         favoriteLoadingStates[productId] = false;
+      });
+    }
+  }
+
+  Future<void> _addToCart(String productId, String productName) async {
+    if (userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sepete eklemek için giriş yapmalısınız'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    // Loading durumunu başlat
+    setState(() {
+      cartLoadingStates[productId] = true;
+    });
+
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.cartEndpoint}/$userId'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'productId': productId,
+          'quantity': 1,
+        }),
+      ).timeout(
+        Duration(milliseconds: ApiConfig.apiTimeout),
+      );
+
+      print('Sepete ekleme Status: ${response.statusCode}');
+      print('Sepete ekleme Body: ${response.body}');
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('$productName sepete eklendi!'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 2),
+              action: SnackBarAction(
+                label: 'Sepete Git',
+                textColor: Colors.white,
+                onPressed: () {
+                  // Sepet sayfasına yönlendirme
+                  Navigator.pushNamed(context, '/cart');
+                },
+              ),
+            ),
+          );
+        }
+      } else {
+        String errorMsg = 'Ürün sepete eklenemedi';
+        
+        try {
+          final errorResponse = json.decode(response.body);
+          if (errorResponse['message'] != null) {
+            errorMsg = errorResponse['message'];
+          }
+        } catch (e) {
+          // JSON parse hatası - varsayılan mesajı kullan
+        }
+
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(errorMsg),
+              backgroundColor: Colors.red,
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+
+        if (ApiConfig.debugMode) {
+          print('Sepete ekleme başarısız: ${response.statusCode} - ${response.body}');
+        }
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bağlantı hatası oluştu'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+
+      if (ApiConfig.debugMode) {
+        print('Sepete ekleme hata: $e');
+      }
+    } finally {
+      // Loading durumunu bitir
+      setState(() {
+        cartLoadingStates[productId] = false;
       });
     }
   }
@@ -482,6 +580,7 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget buildProductCard(Map<String, dynamic> product) {
     final bool isFavorite = favoriteProductIds.contains(product['id']);
     final bool isLoadingFavorite = favoriteLoadingStates[product['id']] ?? false;
+    final bool isLoadingCart = cartLoadingStates[product['id']] ?? false;
     final double rating = product['rating'] ?? 0.0;
     final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150';
 
@@ -633,16 +732,19 @@ class _ProductsPageState extends State<ProductsPage> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.shopping_cart_outlined),
-                        onPressed: () {
-                          // Sepete ekleme işlemi
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('${product['name']} sepete eklendi!'),
-                              duration: const Duration(seconds: 1),
-                            ),
-                          );
-                        },
+                        icon: isLoadingCart
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.green),
+                              ),
+                            )
+                          : const Icon(Icons.shopping_cart_outlined),
+                        onPressed: isLoadingCart 
+                          ? null 
+                          : () => _addToCart(product['id'], product['name']),
                       )
                     ],
                   ),
@@ -658,98 +760,143 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget buildProductListTile(Map<String, dynamic> product) {
     final bool isFavorite = favoriteProductIds.contains(product['id']);
     final bool isLoadingFavorite = favoriteLoadingStates[product['id']] ?? false;
+    final bool isLoadingCart = cartLoadingStates[product['id']] ?? false;
     final double rating = product['rating'] ?? 0.0;
     final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150';
 
-    return ListTile(
-      onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => ProductDetailScreen(
-              productIndex: sortedProducts.indexOf(product),
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+      child: ListTile(
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => ProductDetailScreen(
+                productIndex: sortedProducts.indexOf(product),
+              ),
             ),
-          ),
-        );
-      },
-      leading: Image.network(
-        imageUrl,
-        width: 80,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) {
-          return Container(
-            width: 80,
-            height: 80,
-            color: Colors.grey.shade200,
-            child: const Icon(Icons.image_not_supported),
           );
         },
-      ),
-      title: Text(
-        product['name'],
-        style: const TextStyle(fontWeight: FontWeight.bold),
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              ...List.generate(5, (i) {
-                if (i < rating.floor()) {
-                  return const Icon(Icons.star, color: Colors.amber, size: 16);
-                } else if (i < rating.ceil() && rating % 1 != 0) {
-                  return const Icon(Icons.star_half, color: Colors.amber, size: 16);
-                } else {
-                  return const Icon(Icons.star_border, color: Colors.amber, size: 16);
-                }
-              }),
-              const SizedBox(width: 4),
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.network(
+            imageUrl,
+            width: 80,
+            height: 80,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) {
+              return Container(
+                width: 80,
+                height: 80,
+                color: Colors.grey.shade200,
+                child: const Icon(Icons.image_not_supported),
+              );
+            },
+          ),
+        ),
+        title: Text(
+          product['name'],
+          style: const TextStyle(fontWeight: FontWeight.bold),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                ...List.generate(5, (i) {
+                  if (i < rating.floor()) {
+                    return const Icon(Icons.star, color: Colors.amber, size: 16);
+                  } else if (i < rating.ceil() && rating % 1 != 0) {
+                    return const Icon(Icons.star_half, color: Colors.amber, size: 16);
+                  } else {
+                    return const Icon(Icons.star_border, color: Colors.amber, size: 16);
+                  }
+                }),
+                const SizedBox(width: 4),
+                Text(
+                  "(${product['reviewCount']})",
+                  style: TextStyle(
+                    color: Colors.grey.shade600,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            if (product['discountPrice'] != null)
               Text(
-                "(${product['reviewCount']})",
+                "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
                 style: TextStyle(
+                  decoration: TextDecoration.lineThrough,
                   color: Colors.grey.shade600,
                   fontSize: 12,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          if (product['discountPrice'] != null)
             Text(
-              "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
+              "${(product['discountPrice'] ?? product['price'])?.toStringAsFixed(2) ?? '0.00'} TL",
               style: TextStyle(
-                decoration: TextDecoration.lineThrough,
-                color: Colors.grey.shade600,
-                fontSize: 12,
+                color: Colors.red.shade700,
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
               ),
             ),
-          Text(
-            "${(product['discountPrice'] ?? product['price'])?.toStringAsFixed(2) ?? '0.00'} TL",
-            style: TextStyle(
-              color: Colors.red.shade700,
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                // Sepete Ekle Butonu
+                ElevatedButton.icon(
+                  onPressed: isLoadingCart 
+                    ? null 
+                    : () => _addToCart(product['id'], product['name']),
+                  icon: isLoadingCart
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : const Icon(Icons.shopping_cart_outlined, size: 18),
+                  label: Text(isLoadingCart ? 'Ekleniyor...' : 'Sepete Ekle'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFA5D6A7),
+                    foregroundColor: Colors.black87,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    minimumSize: const Size(0, 32),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Favori Butonu
+                IconButton(
+                  icon: isLoadingFavorite 
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+                        ),
+                      )
+                    : Icon(
+                        isFavorite ? Icons.favorite : Icons.favorite_border,
+                        color: isFavorite ? Colors.redAccent : Colors.black54,
+                      ),
+                  onPressed: isLoadingFavorite 
+                    ? null 
+                    : () => _toggleFavorite(product['id'], product['name']),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
-      trailing: IconButton(
-        icon: isLoadingFavorite 
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
-              )
-            )
-          : Icon(
-              isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: isFavorite ? Colors.redAccent : Colors.black54,
-            ),
-        onPressed: isLoadingFavorite 
-          ? null 
-          : () => _toggleFavorite(product['id'], product['name']),
+          ],
+        ),
+        isThreeLine: true,
       ),
     );
   }

@@ -124,7 +124,7 @@ class HomeScreen extends StatelessWidget {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => CategoryProductsPage(
+            builder: (_) => ProductsPage(
               title: name, 
               categoryId: categoryId,
               footerIndex: 1
@@ -151,62 +151,6 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class CategoryProductsPage extends StatelessWidget {
-  final String title;
-  final String categoryId;
-  final int footerIndex;
-
-  const CategoryProductsPage({
-    super.key,
-    required this.title,
-    required this.categoryId,
-    required this.footerIndex,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final apiUrl = 'https://e-ticaret-backend.onrender.com/api/categories/$categoryId/products';
-    
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-        backgroundColor: Colors.green.shade200,
-      ),
-      bottomNavigationBar: AppFooter(
-        currentIndex: footerIndex,
-        onTabChanged: (index) {
-          if (index == 0) {
-            Navigator.pop(context);
-          } else if (index == 1) {
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(builder: (_) => const CategoryPage()),
-            );
-          }
-        },
-      ),
-      body: CustomScrollView(
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.all(16),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          ProductSliverGrid(apiUrl: apiUrl),
-          const SliverToBoxAdapter(child: SizedBox(height: 20)),
-        ],
       ),
     );
   }

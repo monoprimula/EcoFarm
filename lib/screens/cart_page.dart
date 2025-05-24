@@ -4,7 +4,7 @@ import 'dart:convert';
 import '../services/user_service.dart';
 import '../config/api_config.dart';
 import 'app_footer.dart';
-import 'home_screen.dart'; // HomeScreen widget'ının bulunduğu dosyayı import edin
+import 'home_screen.dart';
 
 class CartPage extends StatefulWidget {
   const CartPage({super.key});
@@ -63,16 +63,30 @@ class _CartPageState extends State<CartPage> {
     }
 
     try {
-      final res = await http.get(Uri.parse('${ApiConfig.cartEndpoint}/$userId'));
+      final res = await http.get(
+        Uri.parse('${ApiConfig.cartEndpoint}/$userId'),
+        headers: {'Content-Type': 'application/json'},
+      );
+      
       print("Sepet GET Status: ${res.statusCode}");
       print("Sepet GET Body: ${res.body}");
 
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         print("Decode Edilmiş Sepet Verisi: $data");
+        
         if (mounted) {
           setState(() {
-            _items = data;
+            // Backend'den gelen data'nın List olduğundan emin olun
+            _items = data is List ? data : [];
+            _loading = false;
+          });
+        }
+      } else if (res.statusCode == 404) {
+        // Sepet bulunamadı durumu - normal durum
+        if (mounted) {
+          setState(() {
+            _items = [];
             _loading = false;
           });
         }
@@ -81,31 +95,46 @@ class _CartPageState extends State<CartPage> {
           setState(() => _loading = false);
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-                content: Text(
-                    'Sepet verisi alınamadı: ${res.statusCode} ${res.body}')),
+              content: Text('Sepet verisi alınamadı: ${res.statusCode}'),
+              backgroundColor: Colors.red,
+            ),
           );
         }
       }
     } catch (e) {
+      print("fetchCartItems Error: $e");
       if (mounted) {
         setState(() => _loading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bir hata oluştu (fetchCartItems): $e')),
+          SnackBar(
+            content: Text('Ağ bağlantısı hatası: $e'),
+            backgroundColor: Colors.red,
+          ),
         );
       }
     }
   }
 
   Future<void> updateQuantity(String productId, int newQuantity) async {
-    if (userId == null || newQuantity < 0) {
-      print("Geçersiz miktar veya Kullanıcı ID null.");
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Geçersiz miktar veya kullanıcı bulunamadı.')),
-        );
-      }
+    if (userId == null) {
+      _showErrorMessage('Kullanıcı bulunamadı.');
       return;
     }
+
+    // Miktar 0 ise ürünü sil
+    if (newQuantity <= 0) {
+      await removeItem(productId);
+      return;
+    }
+
+    // Optimistic update - UI'yi hemen güncelle
+    setState(() {
+      final itemIndex = _items.indexWhere((item) => 
+        item['productId']?['_id'] == productId);
+      if (itemIndex != -1) {
+        _items[itemIndex]['quantity'] = newQuantity;
+      }
+    });
 
     try {
       final res = await http.put(
@@ -113,94 +142,170 @@ class _CartPageState extends State<CartPage> {
         headers: {'Content-Type': 'application/json'},
         body: json.encode({'quantity': newQuantity}),
       );
+      
       print("Miktar Güncelleme Status ($productId): ${res.statusCode}");
-      print("Miktar Güncelleme Body ($productId): ${res.body}");
 
       if (res.statusCode == 200) {
-        await fetchCartItems();
+        // Başarılı - optimistic update zaten yapıldı
+        print("Miktar başarıyla güncellendi");
       } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(
-                    'Miktar güncellenemedi: ${res.statusCode} ${res.body}')),
-          );
-        }
+        // Hata durumunda eski veriyi geri yükle
+        await fetchCartItems();
+        _showErrorMessage('Miktar güncellenemedi: ${res.statusCode}');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bir hata oluştu (updateQuantity): $e')),
-        );
-      }
+      // Hata durumunda eski veriyi geri yükle
+      await fetchCartItems();
+      _showErrorMessage('Ağ hatası: $e');
     }
   }
 
   Future<void> removeItem(String productId) async {
     if (userId == null) {
-      print("Kullanıcı ID null, ürün silinemiyor.");
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kullanıcı bulunamadı, ürün silinemedi.')),
-        );
-      }
+      _showErrorMessage('Kullanıcı bulunamadı.');
       return;
     }
 
+    // Onay dialogu göster
+    final bool? shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Ürünü Sil'),
+          content: const Text('Bu ürünü sepetinizden çıkarmak istediğinizden emin misiniz?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('İptal'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text('Sil'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldDelete != true) return;
+
+    // Optimistic update - UI'den hemen kaldır
+    final removedItem = _items.firstWhere(
+      (item) => item['productId']?['_id'] == productId,
+      orElse: () => null,
+    );
+    
+    if (removedItem != null) {
+      setState(() {
+        _items.removeWhere((item) => item['productId']?['_id'] == productId);
+      });
+    }
+
     try {
-      final res = await http.delete(Uri.parse('${ApiConfig.cartEndpoint}/$userId/$productId'));
+      final res = await http.delete(
+        Uri.parse('${ApiConfig.cartEndpoint}/$userId/$productId'),
+        headers: {'Content-Type': 'application/json'},
+      );
+      
       print("Ürün Silme Status ($productId): ${res.statusCode}");
-      print("Ürün Silme Body ($productId): ${res.body}");
 
       if (res.statusCode == 200) {
-        await fetchCartItems();
+        _showSuccessMessage('Ürün sepetten çıkarıldı');
       } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text('Ürün silinemedi: ${res.statusCode} ${res.body}')),
-          );
+        // Hata durumunda ürünü geri ekle
+        if (removedItem != null && mounted) {
+          setState(() {
+            _items.add(removedItem);
+          });
         }
+        _showErrorMessage('Ürün silinemedi: ${res.statusCode}');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bir hata oluştu (removeItem): $e')),
-        );
+      // Hata durumunda ürünü geri ekle
+      if (removedItem != null && mounted) {
+        setState(() {
+          _items.add(removedItem);
+        });
       }
+      _showErrorMessage('Ağ hatası: $e');
     }
   }
 
   Future<void> placeOrderAndClearCart() async {
     if (userId == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sipariş oluşturmak için lütfen giriş yapın.')),
-        );
-      }
+      _showErrorMessage('Sipariş oluşturmak için lütfen giriş yapın.');
       return;
     }
 
     if (_items.isEmpty) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Sepetiniz boş, sipariş oluşturulamaz.')),
-        );
-      }
+      _showErrorMessage('Sepetiniz boş, sipariş oluşturulamaz.');
       return;
     }
 
-    setState(() => _loading = true); // Sipariş işlemini başlat
+    // Sipariş onayı dialogu
+    final bool? shouldOrder = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Siparişi Onayla'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Siparişinizi onaylamak istediğinizden emin misiniz?'),
+              const SizedBox(height: 12),
+              Text(
+                'Toplam: ${totalPrice.toStringAsFixed(2)} TL',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('İptal'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFA5D6A7),
+              ),
+              child: const Text('Onayla', style: TextStyle(color: Colors.black87)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (shouldOrder != true) return;
+
+    setState(() => _loading = true);
 
     try {
-      final itemsToClear = List.from(_items);
+      final itemsToOrder = List.from(_items);
       bool allItemsRemovedSuccessfully = true;
 
-      for (var item in itemsToClear) {
+      // Sipariş detaylarını loglayalım (gerçek uygulamada sipariş API'sine gönderilir)
+      print("Sipariş Detayları:");
+      for (var item in itemsToOrder) {
+        final product = item['productId'];
+        print("- ${product['name']}: ${item['quantity']} adet, ${product['price']} TL");
+      }
+      print("Toplam: ${totalPrice.toStringAsFixed(2)} TL");
+
+      // Sepetteki tüm ürünleri sil
+      for (var item in itemsToOrder) {
         final productId = item['productId']?['_id'];
         if (productId != null) {
           try {
-            final res = await http.delete(Uri.parse('${ApiConfig.cartEndpoint}/$userId/$productId'));
+            final res = await http.delete(
+              Uri.parse('${ApiConfig.cartEndpoint}/$userId/$productId'),
+              headers: {'Content-Type': 'application/json'},
+            );
             if (res.statusCode != 200) {
               allItemsRemovedSuccessfully = false;
               print('Ürün silinirken hata oluştu: $productId, Status: ${res.statusCode}');
@@ -214,12 +319,7 @@ class _CartPageState extends State<CartPage> {
 
       if (mounted) {
         if (allItemsRemovedSuccessfully) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Siparişiniz başarıyla alındı! Sepetiniz temizlendi.'),
-              backgroundColor: Colors.green,
-            ),
-          );
+          _showSuccessMessage('Siparişiniz başarıyla alındı! Sepetiniz temizlendi.');
           setState(() {
             _items = [];
             _loading = false;
@@ -259,6 +359,31 @@ class _CartPageState extends State<CartPage> {
     );
   }
 
+  // Yardımcı metodlar
+  void _showErrorMessage(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  void _showSuccessMessage(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.green,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   Widget _buildEmptyCartView() {
     return Center(
       child: Column(
@@ -279,10 +404,9 @@ class _CartPageState extends State<CartPage> {
           ElevatedButton(
             onPressed: () {
               print("Alışverişe başla butonu tıklandı");
-              // home_screen sayfasına yönlendirme
-              Navigator.pushReplacement( // Mevcut sayfayı yenisiyle değiştirir (geri gelmez)
+              Navigator.pushReplacement(
                 context,
-                MaterialPageRoute(builder: (context) => const HomeScreen()), // HomeScreen'ı buraya ekledik
+                MaterialPageRoute(builder: (context) => const HomeScreen()),
               );
             },
             style: ElevatedButton.styleFrom(
@@ -305,7 +429,11 @@ class _CartPageState extends State<CartPage> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Sepetim')),
+        appBar: AppBar(
+          title: const Text('Sepetim'),
+          backgroundColor: const Color(0xFFA5D6A7),
+          automaticallyImplyLeading: false,
+        ),
         body: const Center(child: CircularProgressIndicator()),
         bottomNavigationBar: AppFooter(currentIndex: 3, onTabChanged: (_) {}),
       );
