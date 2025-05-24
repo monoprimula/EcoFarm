@@ -101,11 +101,11 @@ class HomeScreen extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
-                  _buildCategoryItem(context, "Tohumlar", Icons.spa),
-                  _buildCategoryItem(context, "Gübreler", Icons.eco),
-                  _buildCategoryItem(context, "Tarım\nAletleri", Icons.agriculture),
-                  _buildCategoryItem(context, "Sulama\nEkipmanları", Icons.water),
-                  _buildCategoryItem(context, "Organik\nÜrünler", Icons.local_florist),
+                  _buildCategoryItem(context, "Tohumlar", Icons.spa, "6831d41cb45b38c5e210ebf8"),
+                  _buildCategoryItem(context, "Gübreler", Icons.eco, "6831d435b45b38c5e210ebfb"),
+                  _buildCategoryItem(context, "Tarım\nAletleri", Icons.agriculture, "6831d451b45b38c5e210ebfe"),
+                  _buildCategoryItem(context, "Sulama\nEkipmanları", Icons.water, "6831d46db45b38c5e210ec01"),
+                  _buildCategoryItem(context, "Organik\nÜrünler", Icons.local_florist, "6831d47fb45b38c5e210ec04"),
                 ],
               ),
             ),
@@ -118,13 +118,17 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCategoryItem(BuildContext context, String name, IconData iconData) {
+  Widget _buildCategoryItem(BuildContext context, String name, IconData iconData, String categoryId) {
     return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => ProductsPage(title: name, footerIndex: 1),
+            builder: (_) => CategoryProductsPage(
+              title: name, 
+              categoryId: categoryId,
+              footerIndex: 1
+            ),
           ),
         );
       },
@@ -147,6 +151,62 @@ class HomeScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class CategoryProductsPage extends StatelessWidget {
+  final String title;
+  final String categoryId;
+  final int footerIndex;
+
+  const CategoryProductsPage({
+    super.key,
+    required this.title,
+    required this.categoryId,
+    required this.footerIndex,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final apiUrl = 'https://e-ticaret-backend.onrender.com/api/categories/$categoryId/products';
+    
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(title),
+        backgroundColor: Colors.green.shade200,
+      ),
+      bottomNavigationBar: AppFooter(
+        currentIndex: footerIndex,
+        onTabChanged: (index) {
+          if (index == 0) {
+            Navigator.pop(context);
+          } else if (index == 1) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => const CategoryPage()),
+            );
+          }
+        },
+      ),
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.all(16),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          ProductSliverGrid(apiUrl: apiUrl),
+          const SliverToBoxAdapter(child: SizedBox(height: 20)),
+        ],
       ),
     );
   }
