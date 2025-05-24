@@ -49,10 +49,12 @@ class ProfilePage extends StatelessWidget {
                 icon: Icons.store,
                 title: 'Satıcı Panelim',
                 onTap: () {
-                  // SaticiPaneliPage'e yönlendirme yapıyoruz
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const SaticiPaneliPage()),
+                  // Yakında eklenecek mesajı göster
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Satıcı Paneli yakında eklenecek'),
+                      duration: Duration(seconds: 2),
+                    ),
                   );
                 },
               ),

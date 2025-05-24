@@ -1,6 +1,6 @@
-
 // TeslimatAdresleriPage.dart
 import 'package:flutter/material.dart';
+import 'AdresEkleDuzenlePage.dart'; // Yeni sayfayı import et
 
 class TeslimatAdresleriPage extends StatefulWidget {
   const TeslimatAdresleriPage({super.key});
@@ -22,6 +22,57 @@ class _TeslimatAdresleriPageState extends State<TeslimatAdresleriPage> {
       'varsayilan': false,
     },
   ];
+
+  void _yeniAdresEkle() async {
+    final yeniAdres = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (context) => const AdresEkleDuzenlePage()),
+    );
+
+    if (yeniAdres != null) {
+      setState(() {
+        _adresler.add(yeniAdres);
+        // Eğer eklenen ilk adres ise varsayılan yap (isteğe bağlı)
+        if (_adresler.length == 1) {
+            _adresler[0]['varsayilan'] = true;
+        }
+      });
+    }
+  }
+
+  void _adresDuzenle(int index) async {
+    final duzenlenmisAdres = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(builder: (context) => AdresEkleDuzenlePage(adres: _adresler[index])),
+    );
+
+    if (duzenlenmisAdres != null) {
+      setState(() {
+        _adresler[index] = duzenlenmisAdres;
+      });
+    }
+  }
+
+  void _varsayilanYap(int index) {
+      setState(() {
+        for (var a in _adresler) {
+            a['varsayilan'] = false;
+        }
+        _adresler[index]['varsayilan'] = true;
+      });
+  }
+
+  void _adresSil(int index) {
+      setState(() {
+          bool wasDefault = _adresler[index]['varsayilan'];
+          _adresler.removeAt(index);
+          // Eğer silinen adres varsayılan ise ve başka adres varsa, ilk adresi varsayılan yap
+          if (wasDefault && _adresler.isNotEmpty) {
+              _adresler[0]['varsayilan'] = true;
+          }
+      });
+  }
+
 
   @override
   Widget build(BuildContext context) {
@@ -64,36 +115,23 @@ class _TeslimatAdresleriPageState extends State<TeslimatAdresleriPage> {
                             PopupMenuButton(
                               icon: const Icon(Icons.more_vert),
                               itemBuilder: (context) => [
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'edit',
-                                  child: Text('Düzenle'),
+                                  child: const Text('Düzenle'),
+                                  onTap: () => _adresDuzenle(index), // Düzenleme fonksiyonunu çağır
                                 ),
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'delete',
-                                  child: Text('Sil'),
+                                  child: const Text('Sil'),
+                                  onTap: () => _adresSil(index),
                                 ),
                                 if (!adres['varsayilan'])
-                                  const PopupMenuItem(
+                                  PopupMenuItem(
                                     value: 'default',
-                                    child: Text('Varsayılan Yap'),
+                                    child: const Text('Varsayılan Yap'),
+                                    onTap: () => _varsayilanYap(index),
                                   ),
                               ],
-                              onSelected: (value) {
-                                if (value == 'default') {
-                                  setState(() {
-                                    for (var a in _adresler) {
-                                      a['varsayilan'] = false;
-                                    }
-                                    _adresler[index]['varsayilan'] = true;
-                                  });
-                                } else if (value == 'delete') {
-                                  setState(() {
-                                    _adresler.removeAt(index);
-                                  });
-                                } else if (value == 'edit') {
-                                  // Adres düzenleme sayfasına yönlendir
-                                }
-                              },
                             ),
                           ],
                         ),
@@ -136,9 +174,7 @@ class _TeslimatAdresleriPageState extends State<TeslimatAdresleriPage> {
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                onPressed: () {
-                  // Yeni adres ekleme sayfasına yönlendir
-                },
+                onPressed: _yeniAdresEkle, // Yeni adres ekleme fonksiyonunu çağır
                 icon: const Icon(Icons.add),
                 label: const Text('Yeni Adres Ekle'),
               ),

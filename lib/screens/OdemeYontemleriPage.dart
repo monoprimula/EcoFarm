@@ -1,4 +1,3 @@
-
 // OdemeYontemleriPage.dart
 import 'package:flutter/material.dart';
 
@@ -24,6 +23,97 @@ class _OdemeYontemleriPageState extends State<OdemeYontemleriPage> {
       'varsayilan': false,
     },
   ];
+
+  void _yeniKartEkle() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: SingleChildScrollView(
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Yeni Kart Ekle',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  decoration: const InputDecoration(
+                    labelText: 'Kart Numarası',
+                    border: OutlineInputBorder(),
+                  ),
+                  keyboardType: TextInputType.number,
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  decoration: const InputDecoration(
+                    labelText: 'Kart Üzerindeki İsim',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        decoration: const InputDecoration(
+                          labelText: 'Son Kullanım Tarihi (AA/YY)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: TextFormField(
+                        decoration: const InputDecoration(
+                          labelText: 'CVV',
+                          border: OutlineInputBorder(),
+                        ),
+                        keyboardType: TextInputType.number,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    onPressed: () {
+                      // Here you would typically validate and save the card
+                      // For this example, we'll add a dummy card
+                      setState(() {
+                        _kartlar.add({
+                          'banka': 'Yeni Banka',
+                          'numara': '**** **** **** 1234',
+                          'sonKullanim': '12/28',
+                          'varsayilan': false,
+                        });
+                      });
+                      Navigator.pop(context);
+                    },
+                    child: const Text('Kartı Kaydet'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,9 +230,7 @@ class _OdemeYontemleriPageState extends State<OdemeYontemleriPage> {
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                onPressed: () {
-                  // Yeni kart ekleme sayfasına yönlendir
-                },
+                onPressed: _yeniKartEkle,
                 icon: const Icon(Icons.add),
                 label: const Text('Yeni Kart Ekle'),
               ),
