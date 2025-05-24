@@ -6,6 +6,49 @@ import 'products_page.dart';
 class CategoryPage extends StatelessWidget {
   const CategoryPage({super.key});
 
+  // Kategori verilerini tanımlayalım
+  static final List<CategoryData> categories = [
+    CategoryData(
+      id: '6831d41cb45b38c5e210ebf8',
+      title: 'Tohumlar',
+      description: 'Çeşitli bitki ve sebze tohumları ile tarlanızı zenginleştirin.',
+      imagePath: 'assets/image/tohumlar.png',
+    ),
+    CategoryData(
+      id: '6831d435b45b38c5e210ebfb',
+      title: 'Gübreler',
+      description: 'Organik ve kimyasal gübrelerle veriminizi arttırın.',
+      imagePath: 'assets/image/gubreler.png',
+      isReversed: true,
+    ),
+    CategoryData(
+      id: '6831d451b45b38c5e210ebfe',
+      title: 'Tarım Aletleri',
+      description: 'Modern tarım aletleri ile işlerinizi kolaylaştırın.',
+      imagePath: 'assets/image/tarim_aletleri.png',
+    ),
+    CategoryData(
+      id: '6831d46db45b38c5e210ec01',
+      title: 'Sulama Ekipmanları',
+      description: 'Etkin sulama için gerekli ekipman ve sistemler.',
+      imagePath: 'assets/image/sulama_ekipmanlari.png',
+      isReversed: true,
+    ),
+    CategoryData(
+      id: '6831d5a7b45b38c5e210ec0d',
+      title: 'Bitki Koruma Ürünleri',
+      description: 'Mahsullerinizi zararlılardan koruyun.',
+      imagePath: 'assets/image/bitki_koruma.png',
+    ),
+    CategoryData(
+      id: '6831d47fb45b38c5e210ec04',
+      title: 'Organik Ürünler',
+      description: 'Doğal ve organik tarım ürünleri ile tanışın.',
+      imagePath: 'assets/image/organik_urunler.png',
+      isReversed: true,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -35,45 +78,13 @@ class CategoryPage extends StatelessWidget {
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16.0),
-          children: const [
-            CategoryCard(
-              title: "Tohumlar",
-              description: "Çeşitli bitki ve sebze tohumları ile tarlanızı zenginleştirin.",
-              imagePath: 'assets/image/tohumlar.png',
-            ),
-            SizedBox(height: 12.0),
-            CategoryCard(
-              title: "Gübreler",
-              description: "Organik ve kimyasal gübrelerle veriminizi arttırın.",
-              imagePath: 'assets/image/gubreler.png',
-              isReversed: true,
-            ),
-            SizedBox(height: 12.0),
-            CategoryCard(
-              title: "Tarım Aletleri",
-              description: "Modern tarım aletleri ile işlerinizi kolaylaştırın.",
-              imagePath: 'assets/image/tarim_aletleri.png',
-            ),
-            SizedBox(height: 12.0),
-            CategoryCard(
-              title: "Sulama Ekipmanları",
-              description: "Etkin sulama için gerekli ekipman ve sistemler.",
-              imagePath: 'assets/image/sulama_ekipmanlari.png',
-              isReversed: true,
-            ),
-            SizedBox(height: 12.0),
-            CategoryCard(
-              title: "Bitki Koruma Ürünleri",
-              description: "Mahsullerinizi zararlılardan koruyun.",
-              imagePath: 'assets/image/bitki_koruma.png',
-            ),
-            SizedBox(height: 12.0),
-            CategoryCard(
-              title: "Organik Ürünler",
-              description: "Doğal ve organik tarım ürünleri ile tanışın.",
-              imagePath: 'assets/image/organik_urunler.png',
-              isReversed: true,
-            ),
+          children: [
+            ...categories.map((category) => Column(
+              children: [
+                CategoryCard(categoryData: category),
+                const SizedBox(height: 12.0),
+              ],
+            )).toList(),
           ],
         ),
       ),
@@ -81,28 +92,44 @@ class CategoryPage extends StatelessWidget {
   }
 }
 
-class CategoryCard extends StatelessWidget {
+// Kategori verilerini tutmak için bir model sınıfı
+class CategoryData {
+  final String id;
   final String title;
   final String description;
   final String imagePath;
   final bool isReversed;
 
-  const CategoryCard({
-    super.key,
+  const CategoryData({
+    required this.id,
     required this.title,
     required this.description,
     required this.imagePath,
     this.isReversed = false,
+  });
+}
+
+class CategoryCard extends StatelessWidget {
+  final CategoryData categoryData;
+
+  const CategoryCard({
+    super.key,
+    required this.categoryData,
   });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
+        // Artık kategori ID'sini de gönderiyoruz
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => ProductsPage(title: title, footerIndex: 1),
+            builder: (_) => ProductsPage(
+              title: categoryData.title,
+              categoryId: categoryData.id, // Kategori ID'sini ekledik
+              footerIndex: 1,
+            ),
           ),
         );
       },
@@ -123,7 +150,7 @@ class CategoryCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Row(
-            children: isReversed
+            children: categoryData.isReversed
                 ? _buildContent(context).reversed.toList()
                 : _buildContent(context),
           ),
@@ -143,7 +170,7 @@ class CategoryCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
-                title,
+                categoryData.title,
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
@@ -152,7 +179,7 @@ class CategoryCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                description,
+                categoryData.description,
                 style: TextStyle(
                   fontSize: 14,
                   color: Colors.grey[600],
@@ -194,12 +221,12 @@ class CategoryCard extends StatelessWidget {
             // Resim yüklemesi
             Positioned.fill(
               child: Image.asset(
-                imagePath,
+                categoryData.imagePath,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   // Hata mesajını konsola yazdır
                   print('Resim yükleme hatası: $error');
-                  print('Dosya yolu: $imagePath');
+                  print('Dosya yolu: ${categoryData.imagePath}');
                   
                   // Hata durumunda gri arka plan ve hata mesajı göster
                   return Container(
@@ -215,7 +242,7 @@ class CategoryCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          imagePath,
+                          categoryData.imagePath,
                           style: TextStyle(color: Colors.grey[600], fontSize: 12),
                           textAlign: TextAlign.center,
                         ),

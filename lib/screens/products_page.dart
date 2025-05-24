@@ -5,18 +5,18 @@ import 'package:http/http.dart' as http;
 import 'app_footer.dart';
 import 'product_detail_screen.dart';
 import 'search_page.dart';
-import '../config/api_config.dart'; // ApiConfig'i import edin
+import '../config/api_config.dart';
 
 class ProductsPage extends StatefulWidget {
   final String title;
   final int footerIndex;
-  final String? categoryName; // Yeni: Kategori adını alacak parametre
+  final String? categoryId;
 
   const ProductsPage({
     super.key,
     this.title = 'Tüm Ürünler',
     this.footerIndex = 1,
-    this.categoryName, // Yeni: Kategori adını constructor'a ekleyin
+    this.categoryId,
   });
 
   @override
@@ -39,7 +39,7 @@ class _ProductsPageState extends State<ProductsPage> {
 
   List<Map<String, dynamic>> products = [];
   late List<Map<String, dynamic>> sortedProducts;
-  final Set<int> favoriteProductIds = {}; // Backend'den gelen ID'lere göre tutulmalı
+  final Set<String> favoriteProductIds = {};
   bool isGridView = true;
   bool isLoading = false;
   String? errorMessage;
@@ -58,16 +58,13 @@ class _ProductsPageState extends State<ProductsPage> {
 
     try {
       String url;
-      if (widget.categoryName != null && widget.categoryName!.isNotEmpty) {
-        // Eğer kategori adı varsa, kategoriye özel rotayı kullan
-        url = '${ApiConfig.baseUrl}/products/category/${widget.categoryName}';
+      if (widget.categoryId != null && widget.categoryId!.isNotEmpty) {
+        // API URL'ini doğru formatta ayarlıyoruz
+        url = '${ApiConfig.baseUrl}/categories/${widget.categoryId}/products';
       } else {
-        // Kategori adı yoksa tüm ürünleri çek
         url = '${ApiConfig.baseUrl}/products';
       }
 
-      // Güvenli olmayan HTTPS bağlantısı için çözüm (Sadece test ve geliştirme ortamında kullanın!)
-      // Gerçek bir uygulamada geçerli bir SSL sertifikası kullanmalısınız.
       final client = http.Client();
       final response = await client.get(Uri.parse(url));
 
@@ -75,19 +72,20 @@ class _ProductsPageState extends State<ProductsPage> {
         final List<dynamic> data = jsonDecode(response.body);
 
         products = data.map<Map<String, dynamic>>((item) {
-          // Backend'den gelen veriye göre uyarlayın.
-          // Ürün ID'sinin `_id` olarak gelmesi beklenir (MongoDB ObjectId).
-          // Favori ID'lerini `int` yerine `String` olarak tutmak daha güvenli olabilir.
           return {
-            'id': item['_id'], // Backend'den gelen MongoDB ID'sini kullan
+            'id': item['_id'],
             'name': item['name'],
             'price': (item['price'] as num).toDouble(),
             'discountPrice': item['discountPrice'] != null ? (item['discountPrice'] as num).toDouble() : null,
-            // Backend'den gelen resimler genellikle bir liste olduğu için
-            // burada listenin ilk elemanını alıyoruz veya bir varsayılan resim gösteriyoruz.
-            'image': (item['images'] != null && (item['images'] as List).isNotEmpty) ? item['images'][0] : 'https://via.placeholder.com/150', // Varsayılan resim URL'si
-            'rating': item['rating'] != null ? (item['rating'] as num).toDouble() : 0.0, // Backend'de rating alanı yoksa 0.0 olabilir
-            'reviewCount': item['reviewCount'] ?? 0, // Backend'de reviewCount alanı yoksa 0 olabilir
+            'image': (item['images'] != null && (item['images'] as List).isNotEmpty) 
+                ? item['images'][0] 
+                : 'https://via.placeholder.com/150',
+            'rating': item['rating'] != null ? (item['rating'] as num).toDouble() : 0.0,
+            'reviewCount': item['reviewCount'] ?? 0,
+            'description': item['description'] ?? '',
+            'category': item['category'] ?? '',
+            'stock': item['stock'] ?? 0,
+            'images': item['images'] ?? [],
           };
         }).toList();
 
@@ -98,8 +96,6 @@ class _ProductsPageState extends State<ProductsPage> {
       }
     } catch (e) {
       errorMessage = 'Ürünler alınırken hata oluştu: $e';
-    } finally {
-       // client.close(); // HttpClient'ı kapatın (sadece eğer kendiniz yönetiyorsanız)
     }
 
     setState(() {
@@ -119,16 +115,9 @@ class _ProductsPageState extends State<ProductsPage> {
         case 'Alfabetik (Z-A)':
           return b['name'].compareTo(a['name']);
         case 'En Çok Satanlar':
-          // 'reviewCount' alanı backend'den gelmiyorsa bu sıralama çalışmayabilir.
-          // Varsayılan olarak 0 geldiği için, her zaman 0.compareTo(0) olacaktır.
           return b['reviewCount'].compareTo(a['reviewCount']);
         case 'En Yeniler':
         default:
-          // 'id' yerine MongoDB'deki _id alanı varsa (String)
-          // veya ürünlerin oluşturulma zamanına göre sıralanabilir.
-          // Eğer _id bir ObjectID ise String olarak karşılaştırılabilir.
-          // En yeniler için 'createdAt' gibi bir zaman damgası alanı idealdir.
-          // Varsayılan olarak şimdilik 'id' (MongoDB _id'si) kullanılabilir.
           return b['id'].compareTo(a['id']);
       }
     });
@@ -179,7 +168,7 @@ class _ProductsPageState extends State<ProductsPage> {
                 },
               )
             : Text(
-                widget.title, // Burası artık constructor'dan gelen title'ı kullanır
+                widget.title,
                 style: const TextStyle(color: Colors.black),
               ),
         leading: IconButton(
@@ -219,7 +208,6 @@ class _ProductsPageState extends State<ProductsPage> {
       ),
       body: Column(
         children: [
-          // Sıralama seçenekleri
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: BoxDecoration(
@@ -309,12 +297,8 @@ class _ProductsPageState extends State<ProductsPage> {
       bottomNavigationBar: AppFooter(
         currentIndex: widget.footerIndex,
         onTabChanged: (index) {
-          // Bu kısım, alt menüye basıldığında ne yapılacağını belirler.
-          // Mevcut sayfadan farklı bir index ise geri gidilmesini sağlar.
-          // Eğer ana navigasyonunuz buysa ve farklı sayfalara yönlenecekseniz,
-          // burayı push replacement ile değiştirebilirsiniz.
           if (index != widget.footerIndex) {
-            Navigator.pop(context); // Basitçe geri dönmek için
+            Navigator.pop(context);
           }
         },
       ),
@@ -350,19 +334,21 @@ class _ProductsPageState extends State<ProductsPage> {
   }
 
   Widget buildProductCard(Map<String, dynamic> product) {
-    // MongoDB _id'si string olduğu için favoriteProductIds Set'ini de String yapmalıyız
     final bool isFavorite = favoriteProductIds.contains(product['id']);
     final double rating = product['rating'] ?? 0.0;
-    final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150'; // Null güvenliği
+    final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150';
 
     return GestureDetector(
       onTap: () {
-        // ProductDetailScreen, productIndex yerine doğrudan product nesnesini alabilir.
-        // Bu daha iyi bir pratik olacaktır.
-        // Navigator.push(context, MaterialPageRoute(
-        //     builder: (context) => ProductDetailScreen(productIndex: product['id'] - 1)));
-        // Veya product['id'] MongoDB _id'si ise, backend'den detay çekmek için onu kullanabilirsiniz.
-        print('Ürün detayına git: ${product['name']}');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ProductDetailScreen(
+            
+              productIndex: sortedProducts.indexOf(product),
+            ),
+          ),
+        );
       },
       child: Card(
         elevation: 2,
@@ -384,6 +370,7 @@ class _ProductsPageState extends State<ProductsPage> {
                         image: NetworkImage(imageUrl),
                         fit: BoxFit.cover,
                         onError: (exception, stackTrace) {
+                          // Hata yönetimi
                         },
                       ),
                     ),
@@ -462,7 +449,7 @@ class _ProductsPageState extends State<ProductsPage> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
-                        "${product['discountPrice']?.toStringAsFixed(2) ?? '0.00'} TL", // Null güvenliği ve formatlama
+                        "${product['discountPrice']?.toStringAsFixed(2) ?? '0.00'} TL",
                         style: TextStyle(
                           decoration: TextDecoration.lineThrough,
                           color: Colors.grey.shade600,
@@ -474,7 +461,7 @@ class _ProductsPageState extends State<ProductsPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL", // Null güvenliği ve formatlama
+                        "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
                         style: TextStyle(
                           color: Colors.red.shade700,
                           fontWeight: FontWeight.bold,
@@ -484,7 +471,13 @@ class _ProductsPageState extends State<ProductsPage> {
                       IconButton(
                         icon: const Icon(Icons.shopping_cart_outlined),
                         onPressed: () {
-                          // Sepete ekleme işlemi buraya
+                          // Sepete ekleme işlemi
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${product['name']} sepete eklendi!'),
+                              duration: const Duration(seconds: 1),
+                            ),
+                          );
                         },
                       )
                     ],
@@ -501,18 +494,31 @@ class _ProductsPageState extends State<ProductsPage> {
   Widget buildProductListTile(Map<String, dynamic> product) {
     final bool isFavorite = favoriteProductIds.contains(product['id']);
     final double rating = product['rating'] ?? 0.0;
-    final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150'; // Null güvenliği
+    final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150';
 
     return ListTile(
       onTap: () {
-        print('Ürün detayına git: ${product['name']}');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ProductDetailScreen(
+            
+              productIndex: sortedProducts.indexOf(product),
+            ),
+          ),
+        );
       },
       leading: Image.network(
         imageUrl,
         width: 80,
         fit: BoxFit.cover,
         errorBuilder: (context, error, stackTrace) {
-          return Image.asset('assets/placeholder.png', width: 80, fit: BoxFit.cover); // assets klasörünüze eklemelisiniz
+          return Container(
+            width: 80,
+            height: 80,
+            color: Colors.grey.shade200,
+            child: const Icon(Icons.image_not_supported),
+          );
         },
       ),
       title: Text(
