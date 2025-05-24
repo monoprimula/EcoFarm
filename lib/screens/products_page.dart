@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_footer.dart';
 import 'product_detail_screen.dart';
@@ -40,14 +41,31 @@ class _ProductsPageState extends State<ProductsPage> {
   List<Map<String, dynamic>> products = [];
   late List<Map<String, dynamic>> sortedProducts;
   final Set<String> favoriteProductIds = {};
+  final Map<String, bool> favoriteLoadingStates = {};
   bool isGridView = true;
   bool isLoading = false;
   String? errorMessage;
+  String? userId;
 
   @override
   void initState() {
     super.initState();
+    _loadUserId();
     _fetchProducts();
+  }
+
+  Future<void> _loadUserId() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      userId = prefs.getString('userId');
+      if (ApiConfig.debugMode) {
+        print('User ID loaded: $userId');
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        print('User ID yüklenemedi: $e');
+      }
+    }
   }
 
   Future<void> _fetchProducts() async {
@@ -59,7 +77,6 @@ class _ProductsPageState extends State<ProductsPage> {
     try {
       String url;
       if (widget.categoryId != null && widget.categoryId!.isNotEmpty) {
-        // API URL'ini doğru formatta ayarlıyoruz
         url = '${ApiConfig.baseUrl}/categories/${widget.categoryId}/products';
       } else {
         url = '${ApiConfig.baseUrl}/products';
@@ -91,6 +108,11 @@ class _ProductsPageState extends State<ProductsPage> {
 
         sortedProducts = List.from(products);
         _applySorting();
+        
+        // Ürünler yüklendikten sonra favori durumlarını kontrol et
+        if (userId != null) {
+          await _checkAllFavoriteStatuses();
+        }
       } else {
         errorMessage = 'Ürünler alınırken hata oluştu: ${response.statusCode}. Yanıt: ${response.body}';
       }
@@ -101,6 +123,130 @@ class _ProductsPageState extends State<ProductsPage> {
     setState(() {
       isLoading = false;
     });
+  }
+
+  Future<void> _checkAllFavoriteStatuses() async {
+    if (userId == null || products.isEmpty) return;
+
+    try {
+      // Tüm ürünlerin favori durumlarını toplu olarak kontrol et
+      for (var product in products) {
+        final productId = product['id'];
+        final response = await http.get(
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/check/$productId')
+        ).timeout(
+          Duration(milliseconds: ApiConfig.apiTimeout),
+        );
+        
+        if (response.statusCode == 200) {
+          final bool isFavorite = json.decode(response.body);
+          if (isFavorite) {
+            favoriteProductIds.add(productId);
+          }
+        }
+      }
+      
+      if (mounted) {
+        setState(() {});
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        print('Favori durumları kontrol edilemedi: $e');
+      }
+    }
+  }
+
+  Future<void> _toggleFavorite(String productId, String productName) async {
+    if (userId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Favorilere eklemek için giriş yapmalısınız'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    // Loading durumunu başlat
+    setState(() {
+      favoriteLoadingStates[productId] = true;
+    });
+
+    final bool isFavorite = favoriteProductIds.contains(productId);
+
+    try {
+      http.Response response;
+      
+      if (isFavorite) {
+        // Favorilerden çıkar
+        response = await http.delete(
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId')
+        ).timeout(
+          Duration(milliseconds: ApiConfig.apiTimeout),
+        );
+      } else {
+        // Favorilere ekle
+        response = await http.post(
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId')
+        ).timeout(
+          Duration(milliseconds: ApiConfig.apiTimeout),
+        );
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        setState(() {
+          if (isFavorite) {
+            favoriteProductIds.remove(productId);
+          } else {
+            favoriteProductIds.add(productId);
+          }
+        });
+
+        // Başarılı mesajı göster
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                isFavorite 
+                  ? '$productName favorilerden çıkarıldı' 
+                  : '$productName favorilere eklendi'
+              ),
+              duration: const Duration(seconds: 2),
+              backgroundColor: isFavorite ? Colors.orange : Colors.green,
+            ),
+          );
+        }
+      } else {
+        if (ApiConfig.debugMode) {
+          print('Favori işlemi başarısız: ${response.statusCode}');
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('İşlem başarısız oldu'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        print('Favori işlemi hata: $e');
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bağlantı hatası oluştu'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      // Loading durumunu bitir
+      setState(() {
+        favoriteLoadingStates[productId] = false;
+      });
+    }
   }
 
   void _applySorting() {
@@ -335,6 +481,7 @@ class _ProductsPageState extends State<ProductsPage> {
 
   Widget buildProductCard(Map<String, dynamic> product) {
     final bool isFavorite = favoriteProductIds.contains(product['id']);
+    final bool isLoadingFavorite = favoriteLoadingStates[product['id']] ?? false;
     final double rating = product['rating'] ?? 0.0;
     final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150';
 
@@ -344,7 +491,6 @@ class _ProductsPageState extends State<ProductsPage> {
           context,
           MaterialPageRoute(
             builder: (context) => ProductDetailScreen(
-            
               productIndex: sortedProducts.indexOf(product),
             ),
           ),
@@ -375,30 +521,48 @@ class _ProductsPageState extends State<ProductsPage> {
                       ),
                     ),
                   ),
+                  if (product['discountPrice'] != null)
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade400,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          "İndirim",
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: InkWell(
-                      onTap: () {
-                        setState(() {
-                          if (isFavorite) {
-                            favoriteProductIds.remove(product['id']);
-                          } else {
-                            favoriteProductIds.add(product['id']);
-                          }
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: isFavorite ? Colors.red : Colors.black54,
-                          size: 22,
-                        ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: IconButton(
+                        icon: isLoadingFavorite 
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+                              )
+                            )
+                          : Icon(
+                              isFavorite ? Icons.favorite : Icons.favorite_border,
+                              color: Colors.redAccent,
+                              size: 22,
+                            ),
+                        onPressed: isLoadingFavorite 
+                          ? null 
+                          : () => _toggleFavorite(product['id'], product['name']),
                       ),
                     ),
                   ),
@@ -449,7 +613,7 @@ class _ProductsPageState extends State<ProductsPage> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 2),
                       child: Text(
-                        "${product['discountPrice']?.toStringAsFixed(2) ?? '0.00'} TL",
+                        "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
                         style: TextStyle(
                           decoration: TextDecoration.lineThrough,
                           color: Colors.grey.shade600,
@@ -461,7 +625,7 @@ class _ProductsPageState extends State<ProductsPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
+                        "${(product['discountPrice'] ?? product['price'])?.toStringAsFixed(2) ?? '0.00'} TL",
                         style: TextStyle(
                           color: Colors.red.shade700,
                           fontWeight: FontWeight.bold,
@@ -493,6 +657,7 @@ class _ProductsPageState extends State<ProductsPage> {
 
   Widget buildProductListTile(Map<String, dynamic> product) {
     final bool isFavorite = favoriteProductIds.contains(product['id']);
+    final bool isLoadingFavorite = favoriteLoadingStates[product['id']] ?? false;
     final double rating = product['rating'] ?? 0.0;
     final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150';
 
@@ -502,7 +667,6 @@ class _ProductsPageState extends State<ProductsPage> {
           context,
           MaterialPageRoute(
             builder: (context) => ProductDetailScreen(
-            
               productIndex: sortedProducts.indexOf(product),
             ),
           ),
@@ -552,7 +716,7 @@ class _ProductsPageState extends State<ProductsPage> {
           const SizedBox(height: 4),
           if (product['discountPrice'] != null)
             Text(
-              "${product['discountPrice']?.toStringAsFixed(2) ?? '0.00'} TL",
+              "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
               style: TextStyle(
                 decoration: TextDecoration.lineThrough,
                 color: Colors.grey.shade600,
@@ -560,7 +724,7 @@ class _ProductsPageState extends State<ProductsPage> {
               ),
             ),
           Text(
-            "${product['price']?.toStringAsFixed(2) ?? '0.00'} TL",
+            "${(product['discountPrice'] ?? product['price'])?.toStringAsFixed(2) ?? '0.00'} TL",
             style: TextStyle(
               color: Colors.red.shade700,
               fontWeight: FontWeight.bold,
@@ -570,19 +734,22 @@ class _ProductsPageState extends State<ProductsPage> {
         ],
       ),
       trailing: IconButton(
-        icon: Icon(
-          isFavorite ? Icons.favorite : Icons.favorite_border,
-          color: isFavorite ? Colors.red : Colors.black54,
-        ),
-        onPressed: () {
-          setState(() {
-            if (isFavorite) {
-              favoriteProductIds.remove(product['id']);
-            } else {
-              favoriteProductIds.add(product['id']);
-            }
-          });
-        },
+        icon: isLoadingFavorite 
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+              )
+            )
+          : Icon(
+              isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: isFavorite ? Colors.redAccent : Colors.black54,
+            ),
+        onPressed: isLoadingFavorite 
+          ? null 
+          : () => _toggleFavorite(product['id'], product['name']),
       ),
     );
   }

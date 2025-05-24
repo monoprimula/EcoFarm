@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config/api_config.dart';
 import 'category_page.dart';
@@ -286,6 +287,125 @@ class ModernProductItem extends StatefulWidget {
 
 class _ModernProductItemState extends State<ModernProductItem> {
   bool isFavorite = false;
+  bool isLoading = false;
+  String? userId;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserId();
+  }
+
+  Future<void> _loadUserId() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      userId = prefs.getString('userId');
+      if (userId != null) {
+        await checkFavoriteStatus();
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        print('User ID yüklenemedi: $e');
+      }
+    }
+  }
+
+  Future<void> checkFavoriteStatus() async {
+    if (userId == null) return;
+    
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/check/${widget.product['_id']}')
+      ).timeout(
+        Duration(milliseconds: ApiConfig.apiTimeout),
+      );
+      
+      if (response.statusCode == 200) {
+        setState(() {
+          isFavorite = json.decode(response.body);
+        });
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        print('Favori durumu kontrol edilemedi: $e');
+      }
+    }
+  }
+
+  Future<void> toggleFavorite() async {
+    if (isLoading || userId == null) return;
+    
+    setState(() {
+      isLoading = true;
+    });
+    
+    final String productId = widget.product['_id'];
+    
+    try {
+      http.Response response;
+      
+      if (isFavorite) {
+        // Favorilerden çıkar
+        response = await http.delete(
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId')
+        ).timeout(
+          Duration(milliseconds: ApiConfig.apiTimeout),
+        );
+      } else {
+        // Favorilere ekle
+        response = await http.post(
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId')
+        ).timeout(
+          Duration(milliseconds: ApiConfig.apiTimeout),
+        );
+      }
+      
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        setState(() {
+          isFavorite = !isFavorite;
+        });
+        
+        // Başarılı mesajı göster
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(isFavorite ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı'),
+              duration: const Duration(seconds: 2),
+              backgroundColor: isFavorite ? Colors.green : Colors.orange,
+            ),
+          );
+        }
+      } else {
+        if (ApiConfig.debugMode) {
+          print('Favori işlemi başarısız: ${response.statusCode}');
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('İşlem başarısız oldu'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        print('Favori işlemi hata: $e');
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bağlantı hatası oluştu'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -352,14 +472,28 @@ class _ModernProductItemState extends State<ModernProductItem> {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: IconButton(
-                      icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border,
-                          color: Colors.redAccent),
-                      onPressed: () {
-                        setState(() {
-                          isFavorite = !isFavorite;
-                        });
-                      },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.9),
+                        shape: BoxShape.circle,
+                      ),
+                      child: IconButton(
+                        icon: isLoading 
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+                              )
+                            )
+                          : Icon(
+                              isFavorite ? Icons.favorite : Icons.favorite_border,
+                              color: Colors.redAccent,
+                              size: 22,
+                            ),
+                        onPressed: isLoading ? null : toggleFavorite,
+                      ),
                     ),
                   ),
                 ],

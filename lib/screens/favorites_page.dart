@@ -20,7 +20,7 @@ class FavoritesPage extends StatefulWidget {
 class _FavoritesPageState extends State<FavoritesPage> {
   List<dynamic> favoriteProducts = [];
   bool isLoading = true;
-  final String baseUrl = "http://192.168.245.144:5000"; 
+  final String baseUrl = "https://e-ticaret-backend.onrender.com"; // Updated base URL
 
   @override
   void initState() {
@@ -32,22 +32,42 @@ class _FavoritesPageState extends State<FavoritesPage> {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString("userId"); // Kayıt olurken/token alırken saklanmalı
 
-    if (userId == null) return;
+    if (userId == null) {
+      debugPrint("Kullanıcı ID'si bulunamadı");
+      setState(() => isLoading = false);
+      return;
+    }
 
     try {
-      final res = await http.get(Uri.parse("$baseUrl/api/favorites/$userId"));
+      final res = await http.get(
+        Uri.parse("$baseUrl/api/favorites/$userId"),
+        headers: {
+          'Content-Type': 'application/json',
+          // Eğer token gerekiyorsa ekleyin:
+          // 'Authorization': 'Bearer $token',
+        },
+      );
+      
       if (res.statusCode == 200) {
+        final data = json.decode(res.body);
         setState(() {
-          favoriteProducts = json.decode(res.body);
+          favoriteProducts = data is List ? data : [];
           isLoading = false;
         });
+        debugPrint("Favoriler başarıyla yüklendi: ${favoriteProducts.length} adet");
       } else {
-        debugPrint("Favoriler alınamadı: ${res.body}");
-        setState(() => isLoading = false);
+        debugPrint("Favoriler alınamadı: ${res.statusCode} - ${res.body}");
+        setState(() {
+          favoriteProducts = [];
+          isLoading = false;
+        });
       }
     } catch (e) {
       debugPrint("Hata: $e");
-      setState(() => isLoading = false);
+      setState(() {
+        favoriteProducts = [];
+        isLoading = false;
+      });
     }
   }
 
@@ -55,19 +75,40 @@ class _FavoritesPageState extends State<FavoritesPage> {
     final prefs = await SharedPreferences.getInstance();
     final userId = prefs.getString("userId");
 
-    if (userId == null) return;
+    if (userId == null) {
+      debugPrint("Kullanıcı ID'si bulunamadı");
+      return;
+    }
 
-    final res = await http.delete(Uri.parse("$baseUrl/api/favorites/$userId/$productId"));
-
-    if (res.statusCode == 200) {
-      setState(() {
-        favoriteProducts.removeWhere((item) => item["product"]["_id"] == productId);
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Ürün favorilerden çıkarıldı")),
+    try {
+      final res = await http.delete(
+        Uri.parse("$baseUrl/api/favorites/$userId/$productId"),
+        headers: {
+          'Content-Type': 'application/json',
+          // Eğer token gerekiyorsa ekleyin:
+          // 'Authorization': 'Bearer $token',
+        },
       );
-    } else {
-      debugPrint("Favori silinemedi: ${res.body}");
+
+      if (res.statusCode == 200) {
+        setState(() {
+          favoriteProducts.removeWhere((item) => item["product"]["_id"] == productId);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Ürün favorilerden çıkarıldı")),
+        );
+        debugPrint("Ürün favorilerden çıkarıldı: $productId");
+      } else {
+        debugPrint("Favori silinemedi: ${res.statusCode} - ${res.body}");
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Favori çıkarılırken hata oluştu")),
+        );
+      }
+    } catch (e) {
+      debugPrint("Favori silme hatası: $e");
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Bağlantı hatası")),
+      );
     }
   }
 
@@ -157,6 +198,18 @@ class _FavoritesPageState extends State<FavoritesPage> {
                     decoration: BoxDecoration(
                       color: Colors.grey.shade100,
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                    ),
+                    child: Center(
+                      child: product['image'] != null
+                          ? Image.network(
+                              product['image'],
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Icon(Icons.image_not_supported, size: 50, color: Colors.grey);
+                              },
+                            )
+                          : const Icon(Icons.image, size: 50, color: Colors.grey),
                     ),
                   ),
                   Positioned(
