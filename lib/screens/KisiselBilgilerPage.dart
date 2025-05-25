@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '/services/user_service.dart'; // UserService importu
 
 class KisiselBilgilerPage extends StatefulWidget {
   const KisiselBilgilerPage({super.key});
@@ -10,25 +9,9 @@ class KisiselBilgilerPage extends StatefulWidget {
 
 class _KisiselBilgilerPageState extends State<KisiselBilgilerPage> {
   final _formKey = GlobalKey<FormState>();
-
-  final TextEditingController _adSoyadController = TextEditingController();
-  final TextEditingController _telefonController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUserInfo(); // SharedPreferences'tan bilgileri yükle
-  }
-
-  Future<void> _loadUserInfo() async {
-    final userInfo = await UserService.getUserInfo();
-    setState(() {
-      _adSoyadController.text = userInfo["username"] ?? "";
-      _emailController.text = userInfo["email"] ?? "";
-      _telefonController.text = userInfo["phone"] ?? "";
-    });
-  }
+  final TextEditingController _adSoyadController = TextEditingController(text: "Ahmet Çiftçi");
+  final TextEditingController _telefonController = TextEditingController(text: "0555 123 4567");
+  final TextEditingController _emailController = TextEditingController(text: "ahmet@email.com");
 
   @override
   void dispose() {
@@ -66,7 +49,7 @@ class _KisiselBilgilerPageState extends State<KisiselBilgilerPage> {
                   ),
                   onPressed: () {
                     if (_formKey.currentState!.validate()) {
-                      // Buraya güncelleme API isteği de eklenebilir
+                      // Bilgileri kaydet
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(content: Text('Bilgileriniz güncellendi')),
                       );

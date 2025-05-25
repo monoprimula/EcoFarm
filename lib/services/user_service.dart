@@ -3,13 +3,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 class UserService {
   static Future<void> saveUserInfo(Map<String, dynamic> userData) async {
     final prefs = await SharedPreferences.getInstance();
-
-    await prefs.setString("userId", userData["_id"] ?? "");
+    
+    await prefs.setString("userId", userData["_id"] ?? userData["id"] ?? "");
     await prefs.setString("username", userData["username"] ?? "");
     await prefs.setString("email", userData["email"] ?? "");
-    await prefs.setString("role", userData["role"] ?? "");
-    await prefs.setString("token", userData["token"] ?? "");
-    await prefs.setString("phone", userData["phone"] ?? "");
+    
+    if (userData["role"] != null) {
+      await prefs.setString("role", userData["role"]);
+    }
+    
+    if (userData["token"] != null) {
+      await prefs.setString("token", userData["token"]);
+    }
+    
+    if (userData["phone"] != null) {
+      await prefs.setString("phone", userData["phone"]);
+    }
   }
 
   static Future<String?> getUserId() async {
@@ -42,7 +51,6 @@ class UserService {
     return prefs.getString("token");
   }
 
-  // Tek seferde tüm bilgileri almak için:
   static Future<Map<String, String?>> getUserInfo() async {
     final prefs = await SharedPreferences.getInstance();
     return {
