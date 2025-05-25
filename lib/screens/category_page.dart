@@ -51,6 +51,9 @@ class CategoryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+    final cardHeight = screenHeight * 0.22; // Ekran yüksekliğine göre ayar
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -61,7 +64,7 @@ class CategoryPage extends StatelessWidget {
             color: Colors.blue,
           ),
         ),
-        backgroundColor: Color(0xFFA5D6A7),
+        backgroundColor: const Color(0xFFA5D6A7),
         automaticallyImplyLeading: false,
       ),
       bottomNavigationBar: AppFooter(
@@ -76,23 +79,24 @@ class CategoryPage extends StatelessWidget {
         },
       ),
       body: SafeArea(
-        child: ListView(
+        child: ListView.builder(
           padding: const EdgeInsets.all(16.0),
-          children: [
-            ...categories.map((category) => Column(
-              children: [
-                CategoryCard(categoryData: category),
-                const SizedBox(height: 12.0),
-              ],
-            )).toList(),
-          ],
+          itemCount: categories.length,
+          itemBuilder: (context, index) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12.0),
+              child: CategoryCard(
+                categoryData: categories[index],
+                height: cardHeight,
+              ),
+            );
+          },
         ),
       ),
     );
   }
 }
 
-// Kategori verilerini tutmak için bir model sınıfı
 class CategoryData {
   final String id;
   final String title;
@@ -111,83 +115,92 @@ class CategoryData {
 
 class CategoryCard extends StatelessWidget {
   final CategoryData categoryData;
+  final double height;
 
   const CategoryCard({
     super.key,
     required this.categoryData,
+    this.height = 180,
   });
 
   @override
   Widget build(BuildContext context) {
+    final textScaleFactor = MediaQuery.of(context).textScaleFactor;
+    final isSmallScreen = MediaQuery.of(context).size.width < 360;
+
     return GestureDetector(
       onTap: () {
-        // Artık kategori ID'sini de gönderiyoruz
         Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) => ProductsPage(
               title: categoryData.title,
-              categoryId: categoryData.id, // Kategori ID'sini ekledik
+              categoryId: categoryData.id,
               footerIndex: 1,
             ),
           ),
         );
       },
-      child: Container(
-        height: 180,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withOpacity(0.15),
-              spreadRadius: 2,
-              blurRadius: 5,
-              offset: const Offset(0, 3),
+      child: SizedBox(
+        height: height,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.grey.withOpacity(0.15),
+                spreadRadius: 2,
+                blurRadius: 5,
+                offset: const Offset(0, 3),
+           ) ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Row(
+              children: categoryData.isReversed
+                  ? _buildContent(context, textScaleFactor, isSmallScreen).reversed.toList()
+                  : _buildContent(context, textScaleFactor, isSmallScreen),
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Row(
-            children: categoryData.isReversed
-                ? _buildContent(context).reversed.toList()
-                : _buildContent(context),
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildContent(BuildContext context) {
+  List<Widget> _buildContent(BuildContext context, double textScaleFactor, bool isSmallScreen) {
     return [
       Expanded(
         flex: 5,
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: EdgeInsets.all(isSmallScreen ? 12.0 : 16.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 categoryData.title,
-                style: const TextStyle(
-                  fontSize: 22,
+                style: TextStyle(
+                  fontSize: isSmallScreen ? 18 : 22,
                   fontWeight: FontWeight.bold,
                   color: Colors.green,
+                  height: 1.2,
                 ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 8),
               Text(
                 categoryData.description,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: isSmallScreen ? 13 : 14,
                   color: Colors.grey[600],
+                  height: 1.4,
                 ),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 12),
+              const Spacer(),
               Row(
                 children: const [
                   Text(
@@ -215,20 +228,15 @@ class CategoryCard extends StatelessWidget {
         flex: 5,
         child: Stack(
           children: [
-            // Arka planda her zaman bir renk göster
             Container(color: Colors.grey.shade100),
-            
-            // Resim yüklemesi
             Positioned.fill(
               child: Image.asset(
                 categoryData.imagePath,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
-                  // Hata mesajını konsola yazdır
                   print('Resim yükleme hatası: $error');
                   print('Dosya yolu: ${categoryData.imagePath}');
                   
-                  // Hata durumunda gri arka plan ve hata mesajı göster
                   return Container(
                     color: Colors.grey.shade200,
                     child: Column(
@@ -238,13 +246,15 @@ class CategoryCard extends StatelessWidget {
                         const SizedBox(height: 8),
                         Text(
                           'Resim Yüklenemedi',
-                          style: TextStyle(color: Colors.grey[700]),
+                          style: TextStyle(color: Colors.grey[700], fontSize: isSmallScreen ? 12 : 14),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           categoryData.imagePath,
-                          style: TextStyle(color: Colors.grey[600], fontSize: 12),
+                          style: TextStyle(color: Colors.grey[600], fontSize: isSmallScreen ? 10 : 12),
                           textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -252,8 +262,6 @@ class CategoryCard extends StatelessWidget {
                 },
               ),
             ),
-            
-            // Gradient overlay
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
