@@ -22,26 +22,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // Ürün görselleri için liste
   final List<String> productImages = [
     'https://via.placeholder.com/500x500?text=Urun_Gorseli_1',
-    'https://via.placeholder.com/500x500?text=Urun_Tarlada',
-    'https://via.placeholder.com/500x500?text=Urun_Detay',
   ];
 
   // Ürün isimleri
   final List<String> productTypes = [
     'Organik Domates',
-    'Taze Salatalık',
-    'Premium Patates',
-    'Taze Soğan',
-    'Organik Elma',
   ];
 
   // Üretici/Satıcı isimleri
   final List<String> sellers = [
     'AnadoluÇiftlik',
-    'BereketTarım',
-    'YeşilVadi',
-    'EgeBahçeleri',
-    'DoğaTohum',
   ];
 
   @override

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '/services/user_service.dart';
 
 class KisiselBilgilerPage extends StatefulWidget {
   const KisiselBilgilerPage({super.key});
@@ -9,9 +10,75 @@ class KisiselBilgilerPage extends StatefulWidget {
 
 class _KisiselBilgilerPageState extends State<KisiselBilgilerPage> {
   final _formKey = GlobalKey<FormState>();
-  final TextEditingController _adSoyadController = TextEditingController(text: "Ahmet Çiftçi");
-  final TextEditingController _telefonController = TextEditingController(text: "0555 123 4567");
-  final TextEditingController _emailController = TextEditingController(text: "ahmet@email.com");
+  final TextEditingController _adSoyadController = TextEditingController();
+  final TextEditingController _telefonController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    try {
+      // UserService'den verileri çek
+      final userData = await UserService.getUserInfo();
+      
+      setState(() {
+        _adSoyadController.text = userData['username'] ?? '';
+        _telefonController.text = userData['phone'] ?? '';
+        _emailController.text = userData['email'] ?? '';
+        _isLoading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kullanıcı bilgileri yüklenirken hata oluştu')),
+        );
+      }
+    }
+  }
+
+  Future<void> _saveUserData() async {
+    if (_formKey.currentState!.validate()) {
+      try {
+        // Mevcut kullanıcı bilgilerini al
+        final currentUserData = await UserService.getUserInfo();
+        
+        // Güncellenmiş bilgileri hazırla
+        final updatedUserData = {
+          '_id': currentUserData['userId'],
+          'username': _adSoyadController.text,
+          'email': _emailController.text,
+          'phone': _telefonController.text,
+          'role': currentUserData['role'],
+          'token': currentUserData['token'],
+        };
+        
+        // Bilgileri kaydet
+        await UserService.saveUserInfo(updatedUserData);
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Bilgileriniz güncellendi')),
+          );
+          Navigator.pop(context);
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Bilgiler güncellenirken hata oluştu')),
+          );
+        }
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -27,42 +94,36 @@ class _KisiselBilgilerPageState extends State<KisiselBilgilerPage> {
       appBar: AppBar(
         title: const Text('Kişisel Bilgiler'),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 16),
-              _buildTextField(_adSoyadController, 'Ad Soyad', TextInputType.name),
-              const SizedBox(height: 16),
-              _buildTextField(_telefonController, 'Telefon', TextInputType.phone),
-              const SizedBox(height: 16),
-              _buildTextField(_emailController, 'E-posta', TextInputType.emailAddress),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                  ),
-                  onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      // Bilgileri kaydet
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Bilgileriniz güncellendi')),
-                      );
-                      Navigator.pop(context);
-                    }
-                  },
-                  child: const Text('Kaydet'),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(16.0),
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 16),
+                    _buildTextField(_adSoyadController, 'Ad Soyad', TextInputType.name),
+                    const SizedBox(height: 16),
+                    _buildTextField(_telefonController, 'Telefon', TextInputType.phone),
+                    const SizedBox(height: 16),
+                    _buildTextField(_emailController, 'E-posta', TextInputType.emailAddress),
+                    const SizedBox(height: 32),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                        ),
+                        onPressed: _saveUserData,
+                        child: const Text('Kaydet'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 
@@ -82,6 +143,9 @@ class _KisiselBilgilerPageState extends State<KisiselBilgilerPage> {
       validator: (value) {
         if (value == null || value.isEmpty) {
           return '$label boş olamaz';
+        }
+        if (label == 'E-posta' && !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(value)) {
+          return 'Geçerli bir e-posta adresi girin';
         }
         return null;
       },

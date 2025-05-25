@@ -351,6 +351,25 @@ class _CartPageState extends State<CartPage> {
     );
   }
 
+  // Fotoğraf URL'ini alma metodu - images array'ini destekler
+  String _getProductImageUrl(Map<String, dynamic> product) {
+    // Önce images array'ini kontrol et
+    if (product['images'] != null && product['images'] is List) {
+      final images = product['images'] as List;
+      if (images.isNotEmpty && images[0] != null && images[0].toString().isNotEmpty) {
+        return images[0].toString();
+      }
+    }
+    
+    // images array'i yoksa veya boşsa, eski image field'ını kontrol et
+    if (product['image'] != null && product['image'].toString().isNotEmpty) {
+      return product['image'].toString();
+    }
+    
+    // Hiçbiri yoksa placeholder URL döndür
+    return 'https://via.placeholder.com/150x150.png?text=No+Image';
+  }
+
   // Yardımcı metodlar
   void _showErrorMessage(String message) {
     if (mounted) {
@@ -455,7 +474,7 @@ class _CartPageState extends State<CartPage> {
               final quantity = (item['quantity'] ?? 1).toInt();
               final productName = product['name'] ?? 'Ürün Adı Bilinmiyor';
               final productPrice = (product['price'] ?? 0.0).toDouble();
-              final productImage = product['image'];
+              final productImageUrl = _getProductImageUrl(product);
               final productId = product['_id'];
 
               if (productId == null) {
@@ -474,27 +493,35 @@ class _CartPageState extends State<CartPage> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(8),
-                        child: productImage != null && productImage.isNotEmpty
-                            ? Image.network(
-                                productImage,
-                                width: 80,
-                                height: 80,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Container(
-                                    width: 80,
-                                    height: 80,
-                                    color: Colors.grey[200],
-                                    child: const Icon(Icons.broken_image, size: 40, color: Colors.grey),
-                                  );
-                                },
-                              )
-                            : Container(
-                                width: 80,
-                                height: 80,
-                                color: Colors.grey[200],
-                                child: const Icon(Icons.image, size: 40, color: Colors.grey),
+                        child: Image.network(
+                          productImageUrl,
+                          width: 80,
+                          height: 80,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              width: 80,
+                              height: 80,
+                              color: Colors.grey[200],
+                              child: const Icon(
+                                Icons.broken_image, 
+                                size: 40, 
+                                color: Colors.grey
                               ),
+                            );
+                          },
+                          loadingBuilder: (context, child, loadingProgress) {
+                            if (loadingProgress == null) return child;
+                            return Container(
+                              width: 80,
+                              height: 80,
+                              color: Colors.grey[200],
+                              child: const Center(
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(

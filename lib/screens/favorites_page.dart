@@ -242,7 +242,13 @@ class _FavoritesPageState extends State<FavoritesPage> {
   Widget _buildFavoriteItem(BuildContext context, dynamic product) {
     final double rating = product['rating']?.toDouble() ?? 0.0;
     final int reviewCount = product['reviewCount'] ?? 0;
-    final String imageUrl = product['image'] ?? 'https://via.placeholder.com/150';
+    
+    // Fotoğraf verisi alma - HomeScreen'deki gibi
+    final images = product['images'] as List<dynamic>? ?? [];
+    final String imageUrl = images.isNotEmpty 
+        ? images[0] 
+        : (product['image'] ?? 'https://via.placeholder.com/150');
+    
     final double price = product['price']?.toDouble() ?? 0.0;
     final double? discountPrice = product['discountPrice']?.toDouble();
     final bool hasDiscount = discountPrice != null && discountPrice < price;
@@ -271,7 +277,8 @@ class _FavoritesPageState extends State<FavoritesPage> {
                         image: NetworkImage(imageUrl),
                         fit: BoxFit.cover,
                         onError: (exception, stackTrace) {
-                          // Hata yönetimi
+                          // Hata yönetimi için placeholder gösterebilir
+                          debugPrint('Resim yükleme hatası: $exception');
                         },
                       ),
                     ),
