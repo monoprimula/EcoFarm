@@ -1,9 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-import 'dart:io'; // 'dart:io' sadece dosya sistemi işlemleri için kullanılır, web için değil.
 import 'package:image_picker/image_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb; // Bu satırı ekledik! Web'de olup olmadığımızı kontrol etmek için.
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http_parser/http_parser.dart'; // multipart/form-data için gerekli
 
 import 'app_styles.dart';
 import '../config/api_config.dart';
@@ -25,58 +27,25 @@ class _AddProductPageState extends State<AddProductPage> {
 
   String _selectedStatus = 'Aktif';
   bool _isDiscounted = false;
-  final List<String> _statusOptions = ['Aktif', 'Tükenen', 'İndirimde', 'Pasif'];
-  // List<String> _imageUrls = []; // Bu satıra gerek kalmadı, çünkü resimleri File veya XFile olarak yöneteceğiz.
-  
-  // Resimleri artık File yerine XFile olarak saklayacağız.
-  // XFile, image_picker'dan gelen genel bir tip ve web'de de çalışır.
-  List<XFile> _selectedImages = []; 
+  final List<String> _statusOptions = ['Aktif', 'Pasif', 'İndirimde'];
+
+  List<XFile> _selectedImages = [];
   final ImagePicker _picker = ImagePicker();
 
-  // Kategori ve Alt Kategori değişkenleri
-  String? _selectedCategory;
-  String? _selectedSubcategory;
+  // Kategori ve alt kategori verileri
+  List<Map<String, dynamic>> _categories = [];
+  List<Map<String, dynamic>> _subcategories = [];
+  String? _selectedCategoryId;
+  String? _selectedSubcategoryId;
 
-  // Kategori ve Alt Kategori Verileri
-  final Map<String, List<String>> _categories = {
-    "Tohumlar": [
-      "Sebze Tohumları",
-      "Çiçek Tohumları",
-      "Hububat Tohumları",
-      "Baklagil Tohumları"
-    ],
-    "Gübreler": [
-      "Organik Gübreler",
-      "Kimyasal Gübreler",
-      "Sıvı Gübreler",
-      "Katı Gübreler"
-    ],
-    "Tarım Aletleri": [
-      "El Aletleri",
-      "Motorlu Aletler",
-      "Toprak İşleme Aletleri",
-      "Hasat Aletleri"
-    ],
-    "Sulama Ekipmanları": [
-      "Damlama Sulama Sistemleri",
-      "Yağmurlama Sulama Sistemleri",
-      "Hortumlar",
-      "Pompalar"
-    ],
-    "Bitki Koruma Ürünleri": [
-      "İlaçlar",
-      "Böcek Kovucular",
-      "Mantar İlaçları",
-      "Yabani Ot İlaçları"
-    ],
-    "Organik Ürünler": [
-      "Organik Tohumlar",
-      "Organik Gübreler",
-      "Organik Toprak Düzenleyiciler"
-    ],
-  };
+  bool _isLoadingCategories = true;
+  bool _isLoadingSubcategories = false;
 
-  List<String> _subcategories = []; // Seçilen kategoriye göre alt kategorileri tutar
+  @override
+  void initState() {
+    super.initState();
+    _fetchCategories();
+  }
 
   @override
   void dispose() {
@@ -86,6 +55,69 @@ class _AddProductPageState extends State<AddProductPage> {
     _discountPriceController.dispose();
     _stockController.dispose();
     super.dispose();
+  }
+
+  // Kategorileri API'den çek
+  Future<void> _fetchCategories() async {
+    try {
+      final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/categories'));
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        setState(() {
+          // Sadece parent olmayan (üst düzey) kategorileri al
+          _categories = data
+              .where((cat) => cat['parent'] == null)
+              .map((cat) => {
+            '_id': cat['_id'],
+            'name': cat['name'],
+          })
+              .toList();
+          _isLoadingCategories = false;
+        });
+      } else {
+        throw Exception('Kategoriler yüklenemedi: ${response.statusCode}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar('Kategoriler yüklenirken hata oluştu: $e');
+      setState(() {
+        _isLoadingCategories = false;
+      });
+    }
+  }
+
+  // Alt kategorileri API'den çek
+  Future<void> _fetchSubcategories(String parentId) async {
+    setState(() {
+      _isLoadingSubcategories = true;
+      _subcategories = [];
+      _selectedSubcategoryId = null;
+    });
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/categories/$parentId/subcategories'),
+      );
+      if (response.statusCode == 200) {
+        final List<dynamic> data = json.decode(response.body);
+        setState(() {
+          _subcategories = data
+              .map((subcat) => {
+            '_id': subcat['_id'],
+            'name': subcat['name'],
+          })
+              .toList();
+          _isLoadingSubcategories = false;
+        });
+      } else {
+        throw Exception('Alt kategoriler yüklenemedi: ${response.statusCode}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showErrorSnackBar('Alt kategoriler yüklenirken hata oluştu: $e');
+      setState(() {
+        _isLoadingSubcategories = false;
+      });
+    }
   }
 
   @override
@@ -127,11 +159,9 @@ class _AddProductPageState extends State<AddProductPage> {
     );
   }
 
-  // Resim yükleme bölümünü düzenliyoruz
   Widget _buildImageUploadSection() {
     return Column(
       children: [
-        // Ana fotoğraf ekleme butonu
         Center(
           child: Stack(
             children: [
@@ -141,24 +171,24 @@ class _AddProductPageState extends State<AddProductPage> {
                 decoration: AppStyles.imageContainerDecoration,
                 child: _selectedImages.isNotEmpty
                     ? ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: kIsWeb // Eğer web'de çalışıyorsak
-                            ? Image.network( // Image.network kullanıyoruz
-                                _selectedImages[0].path, // XFile'ın path'i web'de bir blob URL'dir
-                                fit: BoxFit.cover,
-                                // Resim yüklenirken veya hata olursa gösterilecek widget
-                                errorBuilder: (context, error, stackTrace) => const Icon(Icons.error, color: Colors.red),
-                              )
-                            : Image.file( // Mobil veya masaüstünde isek Image.file kullanıyoruz
-                                File(_selectedImages[0].path), // File nesnesine dönüştürüyoruz
-                                fit: BoxFit.cover,
-                              ),
-                      )
+                  borderRadius: BorderRadius.circular(8),
+                  child: kIsWeb
+                      ? Image.network(
+                    _selectedImages[0].path,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                    const Icon(Icons.error, color: Colors.red),
+                  )
+                      : Image.file(
+                    File(_selectedImages[0].path),
+                    fit: BoxFit.cover,
+                  ),
+                )
                     : const Icon(
-                        Icons.add_photo_alternate_outlined,
-                        size: 50,
-                        color: Colors.grey,
-                      ),
+                  Icons.add_photo_alternate_outlined,
+                  size: 50,
+                  color: Colors.grey,
+                ),
               ),
               Positioned(
                 bottom: 0,
@@ -176,13 +206,11 @@ class _AddProductPageState extends State<AddProductPage> {
           ),
         ),
         const SizedBox(height: 16),
-        // Seçilen fotoğrafları göster
         if (_selectedImages.isNotEmpty) _buildSelectedImagesGrid(),
       ],
     );
   }
 
-  // Seçilen resimlerin ızgarasını düzenliyoruz
   Widget _buildSelectedImagesGrid() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,20 +229,21 @@ class _AddProductPageState extends State<AddProductPage> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: kIsWeb // Eğer web'de çalışıyorsak
-                          ? Image.network( // Image.network kullanıyoruz
-                              _selectedImages[index].path, // XFile'ın path'i web'de bir blob URL'dir
-                              width: 80,
-                              height: 80,
-                              fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => const Icon(Icons.error, color: Colors.red),
-                            )
-                          : Image.file( // Mobil veya masaüstünde isek Image.file kullanıyoruz
-                              File(_selectedImages[index].path), // File nesnesine dönüştürüyoruz
-                              width: 80,
-                              height: 80,
-                              fit: BoxFit.cover,
-                            ),
+                      child: kIsWeb
+                          ? Image.network(
+                        _selectedImages[index].path,
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                        const Icon(Icons.error, color: Colors.red),
+                      )
+                          : Image.file(
+                        File(_selectedImages[index].path),
+                        width: 80,
+                        height: 80,
+                        fit: BoxFit.cover,
+                      ),
                     ),
                     Positioned(
                       top: -8,
@@ -279,7 +308,6 @@ class _AddProductPageState extends State<AddProductPage> {
     );
   }
 
-  // Kategori ve Alt Kategori dropdown'larını oluşturuyoruz
   Widget _buildCategoryFields() {
     return Row(
       children: [
@@ -289,25 +317,26 @@ class _AddProductPageState extends State<AddProductPage> {
             children: [
               const Text('Kategori', style: AppStyles.sectionTitleStyle),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
+              _isLoadingCategories
+                  ? const Center(child: CircularProgressIndicator())
+                  : DropdownButtonFormField<String>(
                 decoration: AppStyles.inputDecoration('Kategori Seçin'),
-                value: _selectedCategory, // Seçili kategori
-                items: _categories.keys.map((String category) {
+                value: _selectedCategoryId,
+                items: _categories.map((category) {
                   return DropdownMenuItem<String>(
-                    value: category,
-                    child: Text(category),
+                    value: category['_id'],
+                    child: Text(category['name']),
                   );
                 }).toList(),
-                onChanged: (String? newValue) {
+                onChanged: (String? newValue) async {
                   setState(() {
-                    _selectedCategory = newValue;
-                    _selectedSubcategory = null; // Kategori değişince alt kategoriyi sıfırla
-                    if (newValue != null) {
-                      _subcategories = _categories[newValue]!; // Yeni kategoriye göre alt kategorileri doldur
-                    } else {
-                      _subcategories = []; // Kategori yoksa alt kategori listesini boşalt
-                    }
+                    _selectedCategoryId = newValue;
+                    _selectedSubcategoryId = null;
+                    _subcategories = [];
                   });
+                  if (newValue != null) {
+                    await _fetchSubcategories(newValue);
+                  }
                 },
                 validator: (value) {
                   if (value == null || value.isEmpty) {
@@ -326,29 +355,27 @@ class _AddProductPageState extends State<AddProductPage> {
             children: [
               const Text('Alt Kategori', style: AppStyles.sectionTitleStyle),
               const SizedBox(height: 8),
-              DropdownButtonFormField<String>(
+              _isLoadingSubcategories
+                  ? const Center(child: CircularProgressIndicator())
+                  : DropdownButtonFormField<String>(
                 decoration: AppStyles.inputDecoration('Alt Kategori Seçin'),
-                value: _selectedSubcategory, // Seçili alt kategori
-                // Eğer kategori seçilmemişse alt kategori dropdown'ı boş olsun
-                items: _selectedCategory == null
-                    ? []
-                    : _subcategories.map((String subcategory) {
-                        return DropdownMenuItem<String>(
-                          value: subcategory,
-                          child: Text(subcategory),
-                        );
-                      }).toList(),
-                // Eğer kategori seçilmemişse alt kategori dropdown'ı devre dışı olsun (null)
-                onChanged: _selectedCategory == null
+                value: _selectedSubcategoryId,
+                items: _subcategories.map((subcategory) {
+                  return DropdownMenuItem<String>(
+                    value: subcategory['_id'],
+                    child: Text(subcategory['name']),
+                  );
+                }).toList(),
+                onChanged: _selectedCategoryId == null
                     ? null
                     : (String? newValue) {
-                        setState(() {
-                          _selectedSubcategory = newValue;
-                        });
-                      },
+                  setState(() {
+                    _selectedSubcategoryId = newValue;
+                  });
+                },
                 validator: (value) {
-                  // Eğer kategori seçilmiş ama alt kategori boşsa hata ver
-                  if (_selectedCategory != null && (value == null || value.isEmpty)) {
+                  if (_selectedCategoryId != null &&
+                      (value == null || value.isEmpty)) {
                     return 'Alt kategori gereklidir';
                   }
                   return null;
@@ -418,6 +445,9 @@ class _AddProductPageState extends State<AddProductPage> {
             if (_isDiscounted && double.tryParse(value!) == null) {
               return 'Geçerli bir fiyat girin';
             }
+            if (_isDiscounted && double.parse(value!) >= double.parse(_priceController.text)) {
+              return 'İndirimli fiyat, normal fiyattan küçük olmalıdır';
+            }
             return null;
           },
         ),
@@ -472,6 +502,18 @@ class _AddProductPageState extends State<AddProductPage> {
                 if (newValue != null) {
                   setState(() {
                     _selectedStatus = newValue;
+                    if (newValue == 'İndirimde') {
+                      _isDiscounted = true;
+                    } else {
+                      _isDiscounted = false;
+                      _discountPriceController.clear();
+                    }
+                    // Tükenen durumu kaldırıldığı için stok kontrolü burada yapılabilir
+                    if (_stockController.text.isNotEmpty &&
+                        int.parse(_stockController.text) == 0 &&
+                        newValue != 'Pasif') {
+                      _selectedStatus = 'Pasif';
+                    }
                   });
                 }
               },
@@ -491,6 +533,12 @@ class _AddProductPageState extends State<AddProductPage> {
             if (value != null) {
               setState(() {
                 _isDiscounted = value;
+                if (value) {
+                  _selectedStatus = 'İndirimde';
+                } else {
+                  _selectedStatus = int.parse(_stockController.text) == 0 ? 'Pasif' : 'Aktif';
+                  _discountPriceController.clear();
+                }
               });
             }
           },
@@ -554,13 +602,12 @@ class _AddProductPageState extends State<AddProductPage> {
     );
   }
 
-  // Galeriden tek fotoğraf seçme (XFile olarak saklıyoruz)
   Future<void> _pickImageFromGallery() async {
     try {
       final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
       if (image != null) {
         setState(() {
-          _selectedImages.add(image); // XFile'ı doğrudan listeye ekliyoruz
+          _selectedImages.add(image);
         });
       }
     } catch (e) {
@@ -568,13 +615,12 @@ class _AddProductPageState extends State<AddProductPage> {
     }
   }
 
-  // Galeriden çoklu fotoğraf seçme (XFile olarak saklıyoruz)
   Future<void> _pickMultipleImagesFromGallery() async {
     try {
       final List<XFile> images = await _picker.pickMultiImage();
       if (images.isNotEmpty) {
         setState(() {
-          _selectedImages.addAll(images); // XFile'ları doğrudan listeye ekliyoruz
+          _selectedImages.addAll(images);
         });
       }
     } catch (e) {
@@ -582,13 +628,12 @@ class _AddProductPageState extends State<AddProductPage> {
     }
   }
 
-  // Kamera ile fotoğraf çekme (XFile olarak saklıyoruz)
   Future<void> _pickImageFromCamera() async {
     try {
       final XFile? image = await _picker.pickImage(source: ImageSource.camera);
       if (image != null) {
         setState(() {
-          _selectedImages.add(image); // XFile'ı doğrudan listeye ekliyoruz
+          _selectedImages.add(image);
         });
       }
     } catch (e) {
@@ -596,7 +641,6 @@ class _AddProductPageState extends State<AddProductPage> {
     }
   }
 
-  // Fotoğrafı listeden kaldırma
   void _removeImage(int index) {
     setState(() {
       _selectedImages.removeAt(index);
@@ -615,36 +659,65 @@ class _AddProductPageState extends State<AddProductPage> {
   Future<void> _saveProduct() async {
     if (_formKey.currentState!.validate()) {
       try {
-        List<String> uploadedImageUrls = [];
+        // Durumu backend enum'larına çevir
+        String backendStatus;
+        switch (_selectedStatus) {
+          case 'Aktif':
+            backendStatus = 'active';
+            break;
+          case 'Pasif':
+            backendStatus = 'inactive';
+            break;
+          case 'İndirimde':
+            backendStatus = 'onDiscount';
+            break;
+          default:
+            backendStatus = 'active';
+        }
 
-        for (XFile image in _selectedImages) {
+        // Stok 0 ise ve Pasif değilse, durumu Pasif yap
+        if (_stockController.text.isNotEmpty &&
+            int.parse(_stockController.text) == 0 &&
+            _selectedStatus != 'Pasif') {
+          backendStatus = 'inactive';
+        }
+
+        var request = http.MultipartRequest(
+          'POST',
+          Uri.parse('${ApiConfig.baseUrl}/products'),
+        );
+
+        request.fields['name'] = _nameController.text;
+        request.fields['description'] = _descriptionController.text;
+        request.fields['category'] = json.encode([_selectedCategoryId]);
+        request.fields['subcategory'] = _selectedSubcategoryId!;
+        request.fields['price'] = _priceController.text;
+        if (_isDiscounted && _discountPriceController.text.isNotEmpty) {
+          request.fields['discountPrice'] = _discountPriceController.text;
+        }
+        request.fields['stock'] = _stockController.text;
+        request.fields['status'] = backendStatus;
+
+        for (var image in _selectedImages) {
           if (kIsWeb) {
-           
-            uploadedImageUrls.add(image.path);
+            final bytes = await image.readAsBytes();
+            request.files.add(http.MultipartFile.fromBytes(
+              'images',
+              bytes,
+              filename: image.name,
+              contentType: MediaType('image', image.name.split('.').last),
+            ));
           } else {
-            uploadedImageUrls.add(image.path);
+            request.files.add(await http.MultipartFile.fromPath(
+              'images',
+              image.path,
+              contentType: MediaType('image', image.path.split('.').last),
+            ));
           }
         }
 
-        final productData = {
-          'name': _nameController.text,
-          'description': _descriptionController.text,
-          'category': _selectedCategory, // Seçilen kategori
-          'subcategory': _selectedSubcategory, // Seçilen alt kategori
-          'price': double.parse(_priceController.text),
-          'discountPrice': _isDiscounted ? double.parse(_discountPriceController.text) : null,
-          'stock': int.parse(_stockController.text),
-          'attributes': {
-            'status': _selectedStatus,
-          },
-          'images': uploadedImageUrls,
-        };
-
-        final response = await http.post(
-          Uri.parse('${ApiConfig.baseUrl}/createProduct'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode(productData),
-        );
+        final response = await request.send();
+        final responseBody = await response.stream.bytesToString();
 
         if (response.statusCode == 201) {
           if (!mounted) return;
@@ -654,19 +727,14 @@ class _AddProductPageState extends State<AddProductPage> {
               backgroundColor: Colors.green,
             ),
           );
-          // Ürün başarıyla eklendiğinde bir önceki sayfaya dön
-          Navigator.pop(context, json.decode(response.body));
+          Navigator.pop(context, json.decode(responseBody));
         } else {
-          throw Exception('Ürün eklenirken hata oluştu: ${response.statusCode}. Yanıt: ${response.body}');
+          throw Exception(
+              'Ürün eklenirken hata oluştu: ${response.statusCode}. Yanıt: $responseBody');
         }
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Hata: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        _showErrorSnackBar('Hata: $e');
       }
     }
   }
