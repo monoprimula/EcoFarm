@@ -152,7 +152,7 @@ class _SiparislerimPageState extends State<SiparislerimPage>
         controller: _tabController,
         children: [
           _buildOrdersTab(),
-          IstatistiklerPage(),
+          IstatistiklerPage(orders: _orders),
         ],
       ),
       bottomNavigationBar: AppFooter(
