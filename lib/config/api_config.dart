@@ -8,7 +8,7 @@ class ApiConfig {
   static String get cartEndpoint => '$baseUrl/cart';
   static String get userEndpoint => '$baseUrl/user';
   static String get productEndpoint => '$baseUrl/product';
-  static String get orderEndpoint => '$baseUrl/order';
+  static String get orderEndpoint => '$baseUrl/orders';
   static String get authEndpoint => '$baseUrl/auth';
 
 

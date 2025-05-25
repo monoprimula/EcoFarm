@@ -76,7 +76,7 @@ class ProfilePage extends StatelessWidget {
                   // SiparislerimPage'e yönlendirme yapıyoruz
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const SiparislerimPage()),
+                    MaterialPageRoute(builder: (context) => const SiparislerimPage(sellerId: '',)),
                   );
                 },
               ),

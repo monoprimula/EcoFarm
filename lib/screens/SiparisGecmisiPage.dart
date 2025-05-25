@@ -31,6 +31,7 @@ class _SiparisGecmisiPageState extends State<SiparisGecmisiPage> {
 
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString("userId");
+      print("Stored userId: $userId"); 
 
       if (userId == null || userId.isEmpty) {
         setState(() {

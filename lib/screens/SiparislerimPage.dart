@@ -1,97 +1,36 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'app_footer.dart';
+import 'istatistikler_page.dart';
+import '../config/api_config.dart';
 
 class SiparislerimPage extends StatefulWidget {
-  const SiparislerimPage({super.key});
+  final String sellerId;
+  const SiparislerimPage({super.key, required this.sellerId});
 
   @override
   State<SiparislerimPage> createState() => _SiparislerimPageState();
 }
 
-class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerProviderStateMixin {
+class _SiparislerimPageState extends State<SiparislerimPage> 
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String _searchQuery = "";
   final TextEditingController _searchController = TextEditingController();
   final List<String> _filterOptions = ['Tümü', 'Yeni', 'Hazırlanıyor', 'Kargoda', 'Teslim Edildi', 'İptal'];
   String _selectedFilter = 'Tümü';
   bool _isFiltering = false;
-  
-  // Sipariş verileri (gerçek uygulamada bir API'den gelecektir)
-  final List<Map<String, dynamic>> _orders = [
-    {
-      'id': 'SP100432',
-      'customerName': 'Ali Yılmaz',
-      'date': '23 Nisan 2025',
-      'status': 'Yeni',
-      'amount': '₺245,90',
-      'items': [
-        {'name': 'Organik Elma (1kg)', 'quantity': 2, 'price': '₺75,00'},
-        {'name': 'Taze Domates (1kg)', 'quantity': 1, 'price': '₺95,90'},
-      ],
-      'address': 'Atatürk Mah. Cumhuriyet Cad. No:123 Daire:5, Ankara',
-      'phone': '0532 123 45 67',
-    },
-    {
-      'id': 'SP100431',
-      'customerName': 'Ayşe Demir',
-      'date': '22 Nisan 2025',
-      'status': 'Hazırlanıyor',
-      'amount': '₺356,50',
-      'items': [
-        {'name': 'Organik Çilek (500g)', 'quantity': 1, 'price': '₺85,00'},
-        {'name': 'Taze Roka (1 demet)', 'quantity': 2, 'price': '₺35,75'},
-        {'name': 'Organik Bal (850g)', 'quantity': 1, 'price': '₺200,00'},
-      ],
-      'address': 'Bahçelievler Mah. Gül Sok. No:45 Daire:12, İstanbul',
-      'phone': '0533 987 65 43',
-    },
-    {
-      'id': 'SP100430',
-      'customerName': 'Mehmet Öz',
-      'date': '21 Nisan 2025',
-      'status': 'Kargoda',
-      'amount': '₺178,25',
-      'items': [
-        {'name': 'Köy Yumurtası (15 adet)', 'quantity': 1, 'price': '₺85,00'},
-        {'name': 'Taze Maydanoz (1 demet)', 'quantity': 1, 'price': '₺18,25'},
-        {'name': 'Organik Limon (500g)', 'quantity': 1, 'price': '₺75,00'},
-      ],
-      'address': 'Yenişehir Mah. Lale Cad. No:78 Daire:3, İzmir',
-      'phone': '0535 456 78 90',
-    },
-    {
-      'id': 'SP100429',
-      'customerName': 'Zeynep Kaya',
-      'date': '20 Nisan 2025',
-      'status': 'Teslim Edildi',
-      'amount': '₺432,75',
-      'items': [
-        {'name': 'Organik Ceviz (500g)', 'quantity': 1, 'price': '₺185,00'},
-        {'name': 'Köy Peyniri (350g)', 'quantity': 1, 'price': '₺165,50'},
-        {'name': 'Taze Dereotu (1 demet)', 'quantity': 2, 'price': '₺41,25'},
-      ],
-      'address': 'Çiçek Mah. Papatya Sok. No:15 Daire:7, Bursa',
-      'phone': '0536 789 01 23',
-    },
-    {
-      'id': 'SP100428',
-      'customerName': 'Can Türk',
-      'date': '19 Nisan 2025',
-      'status': 'İptal',
-      'amount': '₺125,50',
-      'items': [
-        {'name': 'Organik Ispanak (1 demet)', 'quantity': 2, 'price': '₺45,50'},
-        {'name': 'Köy Tereyağı (250g)', 'quantity': 1, 'price': '₺80,00'},
-      ],
-      'address': 'Yıldız Mah. Ay Sok. No:34 Daire:10, Antalya',
-      'phone': '0538 234 56 78',
-    },
-  ];
+  bool _isLoading = true;
+  String? _errorMessage;
+  List<Map<String, dynamic>> _orders = [];
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _fetchOrders();
   }
 
   @override
@@ -99,6 +38,80 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchOrders() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    http.Response? response; // Declare response outside try block
+    try {
+      final url = '${ApiConfig.orderEndpoint}/seller/${widget.sellerId}';
+      if (ApiConfig.debugMode) {
+        print('Starting fetchOrders');
+        print('Fetching orders from: $url');
+      }
+
+      response = await http.get(
+        Uri.parse(url),
+        headers: {
+          'Content-Type': 'application/json',
+          // 'Authorization': 'Bearer your_token_here', // Uncomment and add token if required
+        },
+      ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
+
+      if (ApiConfig.debugMode) {
+        print('Response status: ${response.statusCode}');
+        print('Response body: ${response.body}');
+      }
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        List<dynamic> ordersData;
+
+        if (data is List) {
+          ordersData = data;
+        } else if (data is Map && data.containsKey('data')) {
+          ordersData = data['data'];
+        } else {
+          throw Exception('Unexpected response format');
+        }
+
+        setState(() {
+          _orders = ordersData.map((order) {
+            return {
+              'id': order['id']?.toString() ?? 'Unknown',
+              'customerName': order['customerName'] ?? 'Bilinmeyen Müşteri',
+              'date': order['date'] ?? 'Bilinmeyen Tarih',
+              'status': order['status'] ?? 'Yeni',
+              'amount': order['amount'] ?? '₺0,00',
+              'items': List<Map<String, dynamic>>.from(order['items'] ?? []),
+              'address': order['address'] ?? 'Bilinmeyen Adres',
+              'phone': order['phone'] ?? 'Bilinmeyen Telefon',
+            };
+          }).toList();
+          _isLoading = false;
+        });
+      } else {
+        throw Exception('Failed to load orders: ${response.statusCode} - ${response.body}');
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        print('Error fetching orders: $e');
+      }
+      setState(() {
+        _isLoading = false;
+        _errorMessage = response != null
+            ? (response.statusCode == 404
+                ? 'Satıcı bulunamadı. Lütfen satıcı ID\'sini kontrol edin.'
+                : response.statusCode == 401
+                    ? 'Yetkilendirme hatası. Lütfen giriş yapın.'
+                    : 'Sunucu hatası oluştu: ${response.statusCode} - ${e.toString()}')
+            : 'Bağlantı hatası: ${e.toString()}';
+      });
+    }
   }
 
   List<Map<String, dynamic>> get _filteredOrders {
@@ -139,14 +152,12 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
         controller: _tabController,
         children: [
           _buildOrdersTab(),
-          _buildStatsTab(),
+          IstatistiklerPage(orders: _orders),
         ],
       ),
       bottomNavigationBar: AppFooter(
-        currentIndex: 2, // Siparişlerim sekmesi seçili
-        onTabChanged: (index) {
-          // Tab değiştiğinde yapılacak işlemler
-        },
+        currentIndex: 2,
+        onTabChanged: (index) {},
       ),
     );
   }
@@ -158,7 +169,6 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
           padding: const EdgeInsets.all(16.0),
           child: Column(
             children: [
-              // Arama alanı
               TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
@@ -186,7 +196,6 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
                 },
               ),
               const SizedBox(height: 16),
-              // Filtre seçenekleri
               Row(
                 children: [
                   const Text(
@@ -236,23 +245,41 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
             ],
           ),
         ),
-        
-        // Sipariş listesi
         Expanded(
-          child: _filteredOrders.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Sipariş bulunamadı',
-                    style: TextStyle(fontSize: 16, color: Colors.grey),
-                  ),
-                )
-              : ListView.builder(
-                  itemCount: _filteredOrders.length,
-                  itemBuilder: (context, index) {
-                    final order = _filteredOrders[index];
-                    return _buildOrderCard(order);
-                  },
-                ),
+          child: _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _errorMessage != null
+                  ? Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _errorMessage!,
+                            style: const TextStyle(color: Colors.red),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: _fetchOrders,
+                            child: const Text('Tekrar Dene'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : _filteredOrders.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'Sipariş bulunamadı',
+                            style: TextStyle(fontSize: 16, color: Colors.grey),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: _filteredOrders.length,
+                          itemBuilder: (context, index) {
+                            final order = _filteredOrders[index];
+                            return _buildOrderCard(order);
+                          },
+                        ),
         ),
       ],
     );
@@ -342,7 +369,6 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
                   ),
                 ),
                 const SizedBox(height: 8),
-                // Sipariş ürünleri
                 ListView.builder(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -355,11 +381,11 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
-                            child: Text(item['name']),
+                            child: Text(item['name'] ?? 'Unknown Item'),
                           ),
-                          Text('${item['quantity']} adet'),
+                          Text('${item['quantity'] ?? 0} adet'),
                           const SizedBox(width: 16),
-                          Text(item['price']),
+                          Text(item['price'] ?? '₺0,00'),
                         ],
                       ),
                     );
@@ -378,7 +404,6 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
                 const SizedBox(height: 4),
                 Text('Telefon: ${order['phone']}'),
                 const SizedBox(height: 16),
-                // Durum güncelleme alanı
                 const Divider(),
                 const SizedBox(height: 8),
                 Row(
@@ -403,7 +428,6 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Butonlar
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -446,7 +470,6 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
   }
 
   Widget _buildStatusDropdown(Map<String, dynamic> order) {
-    // Mevcut duruma göre sonraki adımlar gösterilir
     List<String> availableStatuses = [];
     
     switch (order['status']) {
@@ -495,20 +518,57 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
           ),
         );
       }).toList(),
-      onChanged: (String? newValue) {
+      onChanged: (String? newValue) async {
         if (newValue != null) {
-          setState(() {
-            if (newValue == 'İptal') {
-              _showCancelConfirmation(order);
-            } else {
-              for (var i = 0; i < _orders.length; i++) {
-                if (_orders[i]['id'] == order['id']) {
-                  _orders[i]['status'] = newValue;
-                  break;
-                }
+          if (newValue == 'İptal') {
+            _showCancelConfirmation(order);
+          } else {
+            try {
+              final url = '${ApiConfig.orderEndpoint}/${order['id']}';
+              if (ApiConfig.debugMode) {
+                print('Updating order status: $url, new status: $newValue');
               }
+              final response = await http.put(
+                Uri.parse(url),
+                headers: {
+                  'Content-Type': 'application/json',
+                  // 'Authorization': 'Bearer your_token_here', // Uncomment and add token if required
+                },
+                body: jsonEncode({'status': newValue}),
+              );
+
+              if (response.statusCode == 200) {
+                setState(() {
+                  for (var i = 0; i < _orders.length; i++) {
+                    if (_orders[i]['id'] == order['id']) {
+                      _orders[i]['status'] = newValue;
+                      break;
+                    }
+                  }
+                });
+              } else {
+                if (ApiConfig.debugMode) {
+                  print('Failed to update status: ${response.statusCode} - ${response.body}');
+                }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Durum güncelleme başarısız oldu: ${response.statusCode}'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (ApiConfig.debugMode) {
+                print('Error updating status: $e');
+              }
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Hata: $e'),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
             }
-          });
+          }
         }
       },
       underline: Container(
@@ -533,291 +593,56 @@ class _SiparislerimPageState extends State<SiparislerimPage> with SingleTickerPr
           ),
           TextButton(
             child: const Text('İptal Et', style: TextStyle(color: Colors.red)),
-            onPressed: () {
-              setState(() {
-                for (var i = 0; i < _orders.length; i++) {
-                  if (_orders[i]['id'] == order['id']) {
-                    _orders[i]['status'] = 'İptal';
-                    break;
-                  }
+            onPressed: () async {
+              try {
+                final url = '${ApiConfig.orderEndpoint}/${order['id']}';
+                if (ApiConfig.debugMode) {
+                  print('Canceling order: $url');
                 }
-              });
-              Navigator.of(context).pop();
+                final response = await http.put(
+                  Uri.parse(url),
+                  headers: {
+                    'Content-Type': 'application/json',
+                    // 'Authorization': 'Bearer your_token_here', // Uncomment and add token if required
+                  },
+                  body: jsonEncode({'status': 'İptal'}),
+                );
+
+                if (response.statusCode == 200) {
+                  setState(() {
+                    for (var i = 0; i < _orders.length; i++) {
+                      if (_orders[i]['id'] == order['id']) {
+                        _orders[i]['status'] = 'İptal';
+                        break;
+                      }
+                    }
+                  });
+                  Navigator.of(context).pop();
+                } else {
+                  if (ApiConfig.debugMode) {
+                    print('Failed to cancel order: ${response.statusCode} - ${response.body}');
+                  }
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Sipariş iptali başarısız oldu: ${response.statusCode}'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (ApiConfig.debugMode) {
+                  print('Error canceling order: $e');
+                }
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text('Hata: $e'),
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
             },
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildStatsTab() {
-    // Durum bazında sipariş sayıları
-    final Map<String, int> statusCounts = {};
-    for (var order in _orders) {
-      final status = order['status'];
-      statusCounts[status] = (statusCounts[status] ?? 0) + 1;
-    }
-    
-    // Toplam kazanç hesaplama
-    double totalEarnings = 0;
-    for (var order in _orders) {
-      if (order['status'] != 'İptal') {
-        // ₺ işaretini ve virgülü kaldırıp double'a çeviriyoruz
-        final amountStr = order['amount'].toString().replaceAll('₺', '').replaceAll(',', '.');
-        totalEarnings += double.tryParse(amountStr) ?? 0;
-      }
-    }
-    
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Özet Kartları
-          Row(
-            children: [
-              _buildStatCard(
-                title: 'Toplam Sipariş',
-                value: _orders.length.toString(),
-                icon: Icons.shopping_basket,
-                color: Colors.blue,
-              ),
-              const SizedBox(width: 16),
-              _buildStatCard(
-                title: 'Toplam Kazanç',
-                value: '₺${totalEarnings.toStringAsFixed(2)}',
-                icon: Icons.attach_money,
-                color: Colors.green,
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              _buildStatCard(
-                title: 'Bekleyen',
-                value: '${(statusCounts['Yeni'] ?? 0) + (statusCounts['Hazırlanıyor'] ?? 0)}',
-                icon: Icons.pending_actions,
-                color: Colors.orange,
-              ),
-              const SizedBox(width: 16),
-              _buildStatCard(
-                title: 'Tamamlanan',
-                value: (statusCounts['Teslim Edildi'] ?? 0).toString(),
-                icon: Icons.check_circle,
-                color: Colors.green,
-              ),
-            ],
-          ),
-          
-          const SizedBox(height: 24),
-          const Text(
-            'Sipariş Durumları',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          
-          // Durum Çubukları
-          ..._filterOptions.where((option) => option != 'Tümü').map((status) {
-            final count = statusCounts[status] ?? 0;
-            final percentage = _orders.isNotEmpty 
-                ? (count / _orders.length * 100).toStringAsFixed(1) 
-                : '0';
-            
-            Color statusColor;
-            switch (status) {
-              case 'Yeni':
-                statusColor = Colors.blue;
-                break;
-              case 'Hazırlanıyor':
-                statusColor = Colors.orange;
-                break;
-              case 'Kargoda':
-                statusColor = Colors.purple;
-                break;
-              case 'Teslim Edildi':
-                statusColor = Colors.green;
-                break;
-              case 'İptal':
-                statusColor = Colors.red;
-                break;
-              default:
-                statusColor = Colors.grey;
-            }
-            
-            return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        status,
-                        style: const TextStyle(fontWeight: FontWeight.w500),
-                      ),
-                      Text(
-                        '$count (%$percentage)',
-                        style: TextStyle(
-                          color: statusColor,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  LinearProgressIndicator(
-                    value: _orders.isNotEmpty ? count / _orders.length : 0,
-                    backgroundColor: Colors.grey.shade200,
-                    color: statusColor,
-                    minHeight: 8,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
-          
-          const SizedBox(height: 24),
-          // Son hareketler
-          const Text(
-            'Son Hareketler',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 8),
-          
-          Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: 3, // Son 3 hareketi gösteriyoruz
-              separatorBuilder: (context, index) => const Divider(),
-              itemBuilder: (context, index) {
-                if (index >= _orders.length) return const SizedBox();
-                
-                final order = _orders[index];
-                IconData activityIcon;
-                String activityText;
-                
-                switch (order['status']) {
-                  case 'Yeni':
-                    activityIcon = Icons.add_circle;
-                    activityText = 'Yeni sipariş alındı';
-                    break;
-                  case 'Hazırlanıyor':
-                    activityIcon = Icons.pending;
-                    activityText = 'Sipariş hazırlanıyor';
-                    break;
-                  case 'Kargoda':
-                    activityIcon = Icons.local_shipping;
-                    activityText = 'Sipariş kargoya verildi';
-                    break;
-                  case 'Teslim Edildi':
-                    activityIcon = Icons.check_circle;
-                    activityText = 'Sipariş teslim edildi';
-                    break;
-                  case 'İptal':
-                    activityIcon = Icons.cancel;
-                    activityText = 'Sipariş iptal edildi';
-                    break;
-                  default:
-                    activityIcon = Icons.info;
-                    activityText = 'Durum güncellendi';
-                }
-                
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: Colors.blue.withOpacity(0.2),
-                    child: Icon(activityIcon, color: Colors.blue),
-                  ),
-                  title: Text(
-                    '$activityText: ${order['id']}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  subtitle: Text('${order['customerName']} - ${order['date']}'),
-                );
-              },
-            ),
-          ),
-          
-          const SizedBox(height: 24),
-          // Excel'e aktarma butonu
-          Center(
-            child: ElevatedButton.icon(
-              icon: const Icon(Icons.download),
-              label: const Text('Raporu İndir (Excel)'),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                backgroundColor: Colors.green,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Rapor indiriliyor...'),
-                    duration: Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard({
-    required String title,
-    required String value,
-    required IconData icon,
-    required Color color,
-  }) {
-    return Expanded(
-      child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: color,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Icon(icon, color: color),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                value,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
