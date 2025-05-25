@@ -12,10 +12,11 @@ import 'UygulamaAyarlariPage.dart';
 import 'SaticiPaneliPage.dart';
 import 'SiparislerimPage.dart';
 import 'UrunlerimPage.dart';
+import '/services/user_service.dart';
 
 class ProfilePage extends StatelessWidget {
   final bool isSeller; // Kullanıcının satıcı olup olmadığını belirleyen değişken
-  
+
   const ProfilePage({super.key, this.isSeller = true}); // Gösterim için varsayılan olarak true
 
   @override
@@ -41,7 +42,7 @@ class ProfilePage extends StatelessWidget {
             // Kullanıcı Bilgileri
             _ProfileHeader(isSeller: isSeller),
             const SizedBox(height: 24),
-            
+
             // Satıcı Paneli (sadece satıcı ise görünecek)
             if (isSeller) ...[
               const _SectionTitle(title: 'Satıcı Paneli'),
@@ -72,17 +73,29 @@ class ProfilePage extends StatelessWidget {
               _ProfileMenuItem(
                 icon: Icons.shopping_bag_outlined,
                 title: 'Siparişlerim',
-                onTap: () {
-                  // SiparislerimPage'e yönlendirme yapıyoruz
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const SiparislerimPage(sellerId: '',)),
-                  );
+                onTap: () async {
+                  // UserService'den sellerId'yi alıyoruz
+                  final sellerId = await UserService.getUserId();
+                  if (sellerId != null) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => SiparislerimPage(sellerId: sellerId),
+                      ),
+                    );
+                  } else {
+                    // Kullanıcı giriş yapmamışsa veya userId alınamazsa
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Kullanıcı bilgileri alınamadı. Lütfen giriş yapın.'),
+                      ),
+                    );
+                  }
                 },
               ),
               const SizedBox(height: 16),
             ],
-            
+
             // Temel Profil Özellikleri
             const _SectionTitle(title: 'Hesap Bilgileri'),
             _ProfileMenuItem(

@@ -48,7 +48,7 @@ class _SiparislerimPageState extends State<SiparislerimPage>
 
     http.Response? response; // Declare response outside try block
     try {
-      final url = '${ApiConfig.orderEndpoint}/seller/${widget.sellerId}';
+      final url = '${ApiConfig.orderEndpoint}/user/${widget.sellerId}';
       if (ApiConfig.debugMode) {
         print('Starting fetchOrders');
         print('Fetching orders from: $url');
