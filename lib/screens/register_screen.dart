@@ -35,6 +35,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           'username': nameController.text,
           'email': emailController.text,
           'password': passwordController.text,
+          'phone': phoneController.text,
           'role': _selectedRole,
         }),
       );

@@ -8,16 +8,43 @@ import 'SiparisGecmisiPage.dart';
 import 'DegerlendirmelerimPage.dart';
 import 'TakipEttigimSaticilarPage.dart';
 import 'UygulamaAyarlariPage.dart';
-// Yeni sayfaları import ediyoruz
-import 'SaticiPaneliPage.dart';
 import 'SiparislerimPage.dart';
 import 'UrunlerimPage.dart';
 import '/services/user_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-class ProfilePage extends StatelessWidget {
-  final bool isSeller; // Kullanıcının satıcı olup olmadığını belirleyen değişken
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
 
-  const ProfilePage({super.key, this.isSeller = true}); // Gösterim için varsayılan olarak true
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  String? username;
+  String? email;
+  String? userId;
+  String? role;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    final userInfo = await UserService.getUserInfo();
+
+    setState(() {
+      userId = userInfo["userId"];
+      username = userInfo["username"] ?? "Kullanıcı";
+      email = userInfo["email"] ?? "email@example.com";
+      role = userInfo["role"]; // 'seller' ya da 'customer' bekleniyor
+    });
+  }
+
+  bool get isSeller => role == "seller";
+  bool get isCustomer => role == "musteri";
 
   @override
   Widget build(BuildContext context) {
@@ -29,33 +56,31 @@ class ProfilePage extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 20,
-            color: Colors.blue, // Mavi renk
+            color: Colors.blue,
           ),
         ),
-        backgroundColor: Color(0xFFA5D6A7),
+        backgroundColor: const Color(0xFFA5D6A7),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Kullanıcı Bilgileri
-            _ProfileHeader(isSeller: isSeller),
+            _ProfileHeader(
+              username: username ?? '',
+              email: email ?? '',
+              isSeller: isSeller,
+            ),
             const SizedBox(height: 24),
 
-            // Satıcı Paneli (sadece satıcı ise görünecek)
             if (isSeller) ...[
               const _SectionTitle(title: 'Satıcı Paneli'),
               _ProfileMenuItem(
                 icon: Icons.store,
                 title: 'Satıcı Panelim',
                 onTap: () {
-                  // Yakında eklenecek mesajı göster
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Satıcı Paneli yakında eklenecek'),
-                      duration: Duration(seconds: 2),
-                    ),
+                    const SnackBar(content: Text('Satıcı Paneli yakında eklenecek')),
                   );
                 },
               ),
@@ -63,7 +88,6 @@ class ProfilePage extends StatelessWidget {
                 icon: Icons.inventory,
                 title: 'Ürünlerim',
                 onTap: () {
-                  // UrunlerimPage'e yönlendirme yapıyoruz
                   Navigator.push(
                     context,
                     MaterialPageRoute(builder: (context) => const UrunlerimPage()),
@@ -73,22 +97,17 @@ class ProfilePage extends StatelessWidget {
               _ProfileMenuItem(
                 icon: Icons.shopping_bag_outlined,
                 title: 'Siparişlerim',
-                onTap: () async {
-                  // UserService'den sellerId'yi alıyoruz
-                  final sellerId = await UserService.getUserId();
-                  if (sellerId != null) {
+                onTap: () {
+                  if (userId != null) {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => SiparislerimPage(sellerId: sellerId),
+                        builder: (context) => SiparislerimPage(sellerId: userId!),
                       ),
                     );
                   } else {
-                    // Kullanıcı giriş yapmamışsa veya userId alınamazsa
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Kullanıcı bilgileri alınamadı. Lütfen giriş yapın.'),
-                      ),
+                      const SnackBar(content: Text('Kullanıcı bilgileri alınamadı.')),
                     );
                   }
                 },
@@ -96,7 +115,20 @@ class ProfilePage extends StatelessWidget {
               const SizedBox(height: 16),
             ],
 
-            // Temel Profil Özellikleri
+            if (isCustomer) ...[
+              const _SectionTitle(title: 'Müşteri Paneli'),
+              _ProfileMenuItem(
+                icon: Icons.shopping_cart,
+                title: 'Sipariş Ver',
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Sipariş verme özelliği yakında eklenecek')),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+
             const _SectionTitle(title: 'Hesap Bilgileri'),
             _ProfileMenuItem(
               icon: Icons.person,
@@ -128,10 +160,9 @@ class ProfilePage extends StatelessWidget {
                 );
               },
             ),
-            
+
             const SizedBox(height: 16),
-            
-            // Alışveriş Geçmişi ve Takip
+
             const _SectionTitle(title: 'Siparişlerim ve Listelerim'),
             _ProfileMenuItem(
               icon: Icons.shopping_bag,
@@ -163,10 +194,9 @@ class ProfilePage extends StatelessWidget {
                 );
               },
             ),
-            
+
             const SizedBox(height: 16),
-            
-            // Ek Özellikler
+
             const _SectionTitle(title: 'Diğer'),
             _ProfileMenuItem(
               icon: Icons.settings,
@@ -183,43 +213,45 @@ class ProfilePage extends StatelessWidget {
               title: 'Yardım ve Destek',
               onTap: () {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Bu özellik yakında eklenecek'),
-                    duration: Duration(seconds: 2),
-                  ),
+                  const SnackBar(content: Text('Bu özellik yakında eklenecek')),
                 );
               },
             ),
             _ProfileMenuItem(
               icon: Icons.logout,
               title: 'Çıkış Yap',
-              onTap: () {
+              textColor: Colors.red,
+              onTap: () async {
+                await UserService.logout();
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(builder: (context) => const LoginScreen()),
                 );
               },
-              textColor: Colors.red,
             ),
-            
+
             const SizedBox(height: 24),
           ],
         ),
       ),
       bottomNavigationBar: AppFooter(
         currentIndex: 4,
-        onTabChanged: (index) {
-          // Tab değiştiğinde yapılacak işlemler
-        },
+        onTabChanged: (index) {},
       ),
     );
   }
 }
 
 class _ProfileHeader extends StatelessWidget {
+  final String username;
+  final String email;
   final bool isSeller;
-  
-  const _ProfileHeader({this.isSeller = false});
+
+  const _ProfileHeader({
+    required this.username,
+    required this.email,
+    this.isSeller = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -257,22 +289,16 @@ class _ProfileHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        const Center(
+        Center(
           child: Text(
-            'Ahmet Çiftçi',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
+            username,
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
           ),
         ),
-        const Center(
+        Center(
           child: Text(
-            'ahmet@email.com',
-            style: TextStyle(
-              fontSize: 16,
-              color: Colors.grey,
-            ),
+            email,
+            style: const TextStyle(fontSize: 16, color: Colors.grey),
           ),
         ),
       ],
@@ -294,7 +320,7 @@ class _SectionTitle extends StatelessWidget {
         style: const TextStyle(
           fontSize: 18,
           fontWeight: FontWeight.bold,
-          color: Colors.blue, // Mavi renk
+          color: Colors.blue,
         ),
       ),
     );
@@ -320,16 +346,10 @@ class _ProfileMenuItem extends StatelessWidget {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: Colors.grey.shade200,
-          width: 1,
-        ),
+        side: BorderSide(color: Colors.grey.shade200),
       ),
       child: ListTile(
-        leading: Icon(
-          icon,
-          color: Colors.blue, // Mavi renk
-        ),
+        leading: Icon(icon, color: Colors.blue),
         title: Text(
           title,
           style: TextStyle(
