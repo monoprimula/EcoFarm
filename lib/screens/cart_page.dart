@@ -64,7 +64,7 @@ class _CartPageState extends State<CartPage> {
 
     try {
       final res = await http.get(
-        Uri.parse('${ApiConfig.cartEndpoint}/$userId'),
+        Uri.parse(ApiConfig.getCartUrl(userId)),
         headers: {'Content-Type': 'application/json'},
       );
       
@@ -138,7 +138,7 @@ class _CartPageState extends State<CartPage> {
 
     try {
       final res = await http.put(
-        Uri.parse('${ApiConfig.cartEndpoint}/$userId/$productId'),
+        Uri.parse('${ApiConfig.getCartUrl(userId)}/$productId'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({'quantity': newQuantity}),
       );
@@ -204,7 +204,7 @@ class _CartPageState extends State<CartPage> {
 
     try {
       final res = await http.delete(
-        Uri.parse('${ApiConfig.cartEndpoint}/$userId/$productId'),
+        Uri.parse('${ApiConfig.getCartUrl(userId)}/$productId'),
         headers: {'Content-Type': 'application/json'},
       );
       
@@ -286,60 +286,52 @@ class _CartPageState extends State<CartPage> {
     setState(() => _loading = true);
 
     try {
-      final itemsToOrder = List.from(_items);
-      bool allItemsRemovedSuccessfully = true;
+      // Backend'e sipariş oluşturma isteği gönder
+      final orderResponse = await http.post(
+        Uri.parse('${ApiConfig.getCartUrl(userId)}/create-order'),
+        headers: {'Content-Type': 'application/json'},
+      );
+      
+      print("Sipariş Oluşturma Status: ${orderResponse.statusCode}");
+      print("Sipariş Oluşturma Response: ${orderResponse.body}");
 
-      // Sipariş detaylarını loglayalım (gerçek uygulamada sipariş API'sine gönderilir)
-      print("Sipariş Detayları:");
-      for (var item in itemsToOrder) {
-        final product = item['productId'];
-        print("- ${product['name']}: ${item['quantity']} adet, ${product['price']} TL");
-      }
-      print("Toplam: ${totalPrice.toStringAsFixed(2)} TL");
-
-      // Sepetteki tüm ürünleri sil
-      for (var item in itemsToOrder) {
-        final productId = item['productId']?['_id'];
-        if (productId != null) {
-          try {
-            final res = await http.delete(
-              Uri.parse('${ApiConfig.cartEndpoint}/$userId/$productId'),
-              headers: {'Content-Type': 'application/json'},
-            );
-            if (res.statusCode != 200) {
-              allItemsRemovedSuccessfully = false;
-              print('Ürün silinirken hata oluştu: $productId, Status: ${res.statusCode}');
-            }
-          } catch (e) {
-            allItemsRemovedSuccessfully = false;
-            print('Ürün silinirken ağ hatası oluştu: $productId, Hata: $e');
-          }
-        }
-      }
-
-      if (mounted) {
-        if (allItemsRemovedSuccessfully) {
-          _showSuccessMessage('Siparişiniz başarıyla alındı! Sepetiniz temizlendi.');
+      if (orderResponse.statusCode == 200 || orderResponse.statusCode == 201) {
+        // Sipariş başarıyla oluşturuldu
+        final responseData = json.decode(orderResponse.body);
+        
+        if (mounted) {
           setState(() {
-            _items = [];
+            _items = []; // Sepeti temizle
             _loading = false;
           });
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Siparişiniz alındı ancak bazı ürünler sepetten kaldırılamadı.'),
-              backgroundColor: Colors.orange,
-            ),
-          );
-          await fetchCartItems();
+          
+          _showSuccessMessage('Siparişiniz başarıyla oluşturuldu!');
+          
+          // İsteğe bağlı: Sipariş detaylarını göster
+          if (responseData['order'] != null) {
+            print("Oluşturulan Sipariş ID: ${responseData['order']['_id']}");
+          }
         }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sipariş oluşturulurken genel bir hata oluştu: $e')),
-        );
+      } else if (orderResponse.statusCode == 400) {
+        // Bad Request - Sepet boş olabilir
+        final errorData = json.decode(orderResponse.body);
+        _showErrorMessage(errorData['message'] ?? 'Sipariş oluşturulamadı.');
         setState(() => _loading = false);
+      } else if (orderResponse.statusCode == 404) {
+        // Kullanıcı veya sepet bulunamadı
+        _showErrorMessage('Kullanıcı veya sepet bulunamadı.');
+        setState(() => _loading = false);
+      } else {
+        // Diğer server hataları
+        _showErrorMessage('Sipariş oluşturulurken bir hata oluştu: ${orderResponse.statusCode}');
+        setState(() => _loading = false);
+      }
+      
+    } catch (e) {
+      print("Sipariş oluşturma hatası: $e");
+      if (mounted) {
+        setState(() => _loading = false);
+        _showErrorMessage('Ağ bağlantısı hatası: $e');
       }
     }
   }
