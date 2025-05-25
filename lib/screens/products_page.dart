@@ -367,6 +367,31 @@ class _ProductsPageState extends State<ProductsPage> {
     });
   }
 
+  void _showFilterDialog() {
+    // Gelecekte filtre seçenekleri burada gösterilecek
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          title: const Text('Filtrele'),
+          content: const Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Filtre seçenekleri yakında eklenecek...'),
+              SizedBox(height: 16),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Tamam'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -466,8 +491,36 @@ class _ProductsPageState extends State<ProductsPage> {
               ],
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                // Filtre Butonu
+                InkWell(
+                  onTap: _showFilterDialog,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey.shade300),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.filter_list, color: Colors.grey.shade700, size: 20),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Filtrele',
+                          style: TextStyle(
+                            color: Colors.grey.shade700,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                
+                // Sıralama
                 PopupMenuButton<String>(
                   initialValue: selectedSort,
                   onSelected: (String newValue) {
