@@ -520,9 +520,10 @@ class _ModernProductItemState extends State<ModernProductItem> {
        Navigator.push(
   context,
   MaterialPageRoute(
-    builder: (_) => ProductDetailScreen(productId: productId),
-  ),
-);
+    builder: (context) => ProductDetailScreen(
+            productId: product['id'].toString(), // GÜNCELLENDİ
+          ),
+));
       },
       child: Card(
         elevation: 2,

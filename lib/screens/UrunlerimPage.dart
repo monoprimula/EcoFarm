@@ -14,8 +14,8 @@ class UrunlerimPage extends StatefulWidget {
 }
 
 class _UrunlerimPageState extends State<UrunlerimPage> {
+  final List<String> _categories = ['Tümü']; // Sadece "Tümü" seçeneği kaldı
   String _selectedCategory = 'Tümü';
-  final List<String> _categories = ['Tümü', 'Aktif', 'Tükenen', 'İndirimde', 'Pasif'];
 
   List<Map<String, dynamic>> products = [];
   bool _isLoading = true;
@@ -35,15 +35,8 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
       _errorMessage = null;
     });
 
-    String url;
-    if (_selectedCategory == 'Tümü') {
-      url = '${ApiConfig.baseUrl}/products';
-    } else {
-      url = '${ApiConfig.baseUrl}/products/category/${_selectedCategory}';
-    }
-
     try {
-      final response = await http.get(Uri.parse(url));
+      final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/products'));
 
       if (!mounted) return;
 
@@ -162,73 +155,58 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
   Widget _buildProductList() {
     return Expanded(
       child: _filteredProducts.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Bu kategoride ürün bulunmamaktadır.',
-                    style: TextStyle(fontSize: 16),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(8),
-                  itemCount: _filteredProducts.length,
-                  itemBuilder: (context, index) {
-                    final product = _filteredProducts[index];
+          ? const Center(
+              child: Text(
+                'Ürün bulunmamaktadır.',
+                style: TextStyle(fontSize: 16),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(8),
+              itemCount: _filteredProducts.length,
+              itemBuilder: (context, index) {
+                final product = _filteredProducts[index];
 
-                    return Card(
-                      margin: AppStyles.cardMargin,
-                      elevation: AppStyles.cardElevation,
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(12),
-                        leading: Container(
-                          width: 60,
-                          height: 60,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(8),
-                            image: product['images'] != null && product['images'].isNotEmpty
-                                ? DecorationImage(
-                                      image: NetworkImage(product['images'][0]),
-                                      fit: BoxFit.cover,
-                                  )
-                                : const DecorationImage(
-                                      image: AssetImage('assets/placeholder.png'),
-                                      fit: BoxFit.cover,
-                                  ),
-                          ),
-                        ),
-                        title: Text(
-                          product['name'] ?? 'Bilinmeyen Ürün',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('₺${(product['price'] ?? 0.0).toStringAsFixed(2)}'),
-                            Text('Stok: ${product['stock'] ?? 0}'),
-                            if (product['attributes'] != null && product['attributes']['status'] != null)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppStyles.getStatusColor(product['attributes']['status']),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: Text(
-                                  product['attributes']['status'],
-                                  style: AppStyles.productStatusTextStyle,
-                                ),
+                return Card(
+                  margin: AppStyles.cardMargin,
+                  elevation: AppStyles.cardElevation,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.all(12),
+                    leading: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        image: product['images'] != null && product['images'].isNotEmpty
+                            ? DecorationImage(
+                                image: NetworkImage(product['images'][0]),
+                                fit: BoxFit.cover,
+                              )
+                            : const DecorationImage(
+                                image: AssetImage('assets/placeholder.png'),
+                                fit: BoxFit.cover,
                               ),
-                          ],
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete, color: Colors.red),
-                          onPressed: () => _deleteProduct(product),
-                        ),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                    title: Text(
+                      product['name'] ?? 'Bilinmeyen Ürün',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('₺${(product['price'] ?? 0.0).toStringAsFixed(2)}'),
+                        Text('Stok: ${product['stock'] ?? 0}'),
+                      ],
+                    ),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete, color: Colors.red),
+                      onPressed: () => _deleteProduct(product),
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 

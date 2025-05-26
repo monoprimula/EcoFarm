@@ -9,7 +9,7 @@ import 'package:http_parser/http_parser.dart';
 
 import 'app_styles.dart';
 import '../config/api_config.dart';
-import '../services/user_service.dart'; // Import UserService
+import '../services/user_service.dart';
 
 class AddProductPage extends StatefulWidget {
   const AddProductPage({Key? key}) : super(key: key);
@@ -67,9 +67,9 @@ class _AddProductPageState extends State<AddProductPage> {
           _categories = data
               .where((cat) => cat['parent'] == null)
               .map((cat) => {
-            '_id': cat['_id'],
-            'name': cat['name'],
-          })
+                    '_id': cat['_id'],
+                    'name': cat['name'],
+                  })
               .toList();
           _isLoadingCategories = false;
         });
@@ -100,9 +100,9 @@ class _AddProductPageState extends State<AddProductPage> {
         setState(() {
           _subcategories = data
               .map((subcat) => {
-            '_id': subcat['_id'],
-            'name': subcat['name'],
-          })
+                    '_id': subcat['_id'],
+                    'name': subcat['name'],
+                  })
               .toList();
           _isLoadingSubcategories = false;
         });
@@ -120,6 +120,8 @@ class _AddProductPageState extends State<AddProductPage> {
 
   @override
   Widget build(BuildContext context) {
+    final bool isSmallScreen = MediaQuery.of(context).size.width < 600;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Yeni Ürün Ekle', style: AppStyles.appBarTitleStyle),
@@ -139,7 +141,7 @@ class _AddProductPageState extends State<AddProductPage> {
               const SizedBox(height: 16),
               _buildDescriptionField(),
               const SizedBox(height: 16),
-              _buildCategoryFields(),
+              isSmallScreen ? _buildCategoryFieldsVertical() : _buildCategoryFieldsHorizontal(),
               const SizedBox(height: 16),
               _buildPriceAndDiscountRow(),
               const SizedBox(height: 16),
@@ -157,6 +159,104 @@ class _AddProductPageState extends State<AddProductPage> {
     );
   }
 
+  Widget _buildCategoryFieldsHorizontal() {
+    return Row(
+      children: [
+        Expanded(
+          child: _buildCategoryDropdown(),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: _buildSubcategoryDropdown(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCategoryFieldsVertical() {
+    return Column(
+      children: [
+        _buildCategoryDropdown(),
+        const SizedBox(height: 16),
+        _buildSubcategoryDropdown(),
+      ],
+    );
+  }
+
+  Widget _buildCategoryDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Kategori', style: AppStyles.sectionTitleStyle),
+        const SizedBox(height: 8),
+        _isLoadingCategories
+            ? const Center(child: CircularProgressIndicator())
+            : DropdownButtonFormField<String>(
+                decoration: AppStyles.inputDecoration('Kategori Seçin'),
+                value: _selectedCategoryId,
+                items: _categories.map((category) {
+                  return DropdownMenuItem<String>(
+                    value: category['_id'],
+                    child: Text(category['name']),
+                  );
+                }).toList(),
+                onChanged: (String? newValue) async {
+                  setState(() {
+                    _selectedCategoryId = newValue;
+                    _selectedSubcategoryId = null;
+                    _subcategories = [];
+                  });
+                  if (newValue != null) {
+                    await _fetchSubcategories(newValue);
+                  }
+                },
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Kategori gereklidir';
+                  }
+                  return null;
+                },
+              ),
+      ],
+    );
+  }
+
+  Widget _buildSubcategoryDropdown() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Alt Kategori', style: AppStyles.sectionTitleStyle),
+        const SizedBox(height: 8),
+        _isLoadingSubcategories
+            ? const Center(child: CircularProgressIndicator())
+            : DropdownButtonFormField<String>(
+                decoration: AppStyles.inputDecoration('Alt Kategori Seçin'),
+                value: _selectedSubcategoryId,
+                menuMaxHeight: 300,
+                items: _subcategories.map((subcategory) {
+                  return DropdownMenuItem<String>(
+                    value: subcategory['_id'],
+                    child: Text(subcategory['name']),
+                  );
+                }).toList(),
+                onChanged: _selectedCategoryId == null
+                    ? null
+                    : (String? newValue) {
+                  setState(() {
+                    _selectedSubcategoryId = newValue;
+                  });
+                },
+                validator: (value) {
+                  if (_selectedCategoryId != null && (value == null || value.isEmpty)) {
+                    return 'Alt kategori gereklidir';
+                  }
+                  return null;
+                },
+              ),
+      ],
+    );
+  }
+
   Widget _buildImageUploadSection() {
     return Column(
       children: [
@@ -169,24 +269,24 @@ class _AddProductPageState extends State<AddProductPage> {
                 decoration: AppStyles.imageContainerDecoration,
                 child: _selectedImages.isNotEmpty
                     ? ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: kIsWeb
-                      ? Image.network(
-                    _selectedImages[0].path,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                    const Icon(Icons.error, color: Colors.red),
-                  )
-                      : Image.file(
-                    File(_selectedImages[0].path),
-                    fit: BoxFit.cover,
-                  ),
-                )
+                        borderRadius: BorderRadius.circular(8),
+                        child: kIsWeb
+                            ? Image.network(
+                                _selectedImages[0].path,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) =>
+                                    const Icon(Icons.error, color: Colors.red),
+                              )
+                            : Image.file(
+                                File(_selectedImages[0].path),
+                                fit: BoxFit.cover,
+                              ),
+                      )
                     : const Icon(
-                  Icons.add_photo_alternate_outlined,
-                  size: 50,
-                  color: Colors.grey,
-                ),
+                        Icons.add_photo_alternate_outlined,
+                        size: 50,
+                        color: Colors.grey,
+                      ),
               ),
               Positioned(
                 bottom: 0,
@@ -229,19 +329,19 @@ class _AddProductPageState extends State<AddProductPage> {
                       borderRadius: BorderRadius.circular(8),
                       child: kIsWeb
                           ? Image.network(
-                        _selectedImages[index].path,
-                        width: 80,
-                        height: 80,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                        const Icon(Icons.error, color: Colors.red),
-                      )
+                              _selectedImages[index].path,
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(Icons.error, color: Colors.red),
+                            )
                           : Image.file(
-                        File(_selectedImages[index].path),
-                        width: 80,
-                        height: 80,
-                        fit: BoxFit.cover,
-                      ),
+                              File(_selectedImages[index].path),
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.cover,
+                            ),
                     ),
                     Positioned(
                       top: -8,
@@ -305,90 +405,6 @@ class _AddProductPageState extends State<AddProductPage> {
       ],
     );
   }
-Widget _buildCategoryFields() {
-  return Column(
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Kategori', style: AppStyles.sectionTitleStyle),
-                const SizedBox(height: 8),
-                _isLoadingCategories
-                    ? const Center(child: CircularProgressIndicator())
-                    : DropdownButtonFormField<String>(
-                        decoration: AppStyles.inputDecoration('Kategori Seçin'),
-                        value: _selectedCategoryId,
-                        items: _categories.map((category) {
-                          return DropdownMenuItem<String>(
-                            value: category['_id'],
-                            child: Text(category['name']),
-                          );
-                        }).toList(),
-                        onChanged: (String? newValue) async {
-                          setState(() {
-                            _selectedCategoryId = newValue;
-                            _selectedSubcategoryId = null;
-                            _subcategories = [];
-                          });
-                          if (newValue != null) {
-                            await _fetchSubcategories(newValue);
-                          }
-                        },
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return 'Kategori gereklidir';
-                          }
-                          return null;
-                        },
-                      ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Alt Kategori', style: AppStyles.sectionTitleStyle),
-                const SizedBox(height: 8),
-                _isLoadingSubcategories
-                    ? const Center(child: CircularProgressIndicator())
-                    : DropdownButtonFormField<String>(
-                        decoration: AppStyles.inputDecoration('Alt Kategori Seçin'),
-                        value: _selectedSubcategoryId,
-                        menuMaxHeight: 300, // Dropdown'un maksimum yüksekliği
-                        items: _subcategories.map((subcategory) {
-                          return DropdownMenuItem<String>(
-                            value: subcategory['_id'],
-                            child: Text(subcategory['name']),
-                          );
-                        }).toList(),
-                        onChanged: _selectedCategoryId == null
-                            ? null
-                            : (String? newValue) {
-                          setState(() {
-                            _selectedSubcategoryId = newValue;
-                          });
-                        },
-                        validator: (value) {
-                          if (_selectedCategoryId != null &&
-                              (value == null || value.isEmpty)) {
-                            return 'Alt kategori gereklidir';
-                          }
-                          return null;
-                        },
-                      ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ],
-  );
-}
 
   Widget _buildPriceAndDiscountRow() {
     return Column(
@@ -447,8 +463,7 @@ Widget _buildCategoryFields() {
             if (_isDiscounted && double.tryParse(value!) == null) {
               return 'Geçerli bir fiyat girin';
             }
-            if (_isDiscounted &&
-                double.parse(value!) >= double.parse(_priceController.text)) {
+            if (_isDiscounted && double.parse(value!) >= double.parse(_priceController.text)) {
               return 'İndirimli fiyat, normal fiyattan küçük olmalıdır';
             }
             return null;
@@ -479,13 +494,9 @@ Widget _buildCategoryFields() {
           },
           onChanged: (value) {
             setState(() {
-              if (value.isNotEmpty &&
-                  int.parse(value) == 0 &&
-                  _selectedStatus != 'İndirimde') {
+              if (value.isNotEmpty && int.parse(value) == 0 && _selectedStatus != 'İndirimde') {
                 _selectedStatus = 'Pasif';
-              } else if (_selectedStatus == 'Pasif' &&
-                  value.isNotEmpty &&
-                  int.parse(value) > 0) {
+              } else if (_selectedStatus == 'Pasif' && value.isNotEmpty && int.parse(value) > 0) {
                 _selectedStatus = 'Aktif';
               }
             });
@@ -547,7 +558,7 @@ Widget _buildCategoryFields() {
                   _selectedStatus = 'İndirimde';
                 } else {
                   _selectedStatus = _stockController.text.isNotEmpty &&
-                      int.parse(_stockController.text) == 0
+                          int.parse(_stockController.text) == 0
                       ? 'Pasif'
                       : 'Aktif';
                   _discountPriceController.clear();
@@ -677,13 +688,11 @@ Widget _buildCategoryFields() {
         _isSubmitting = true;
       });
       try {
-        // Get seller ID
         final String? sellerId = await UserService.getUserId();
         if (sellerId == null || sellerId.isEmpty) {
           throw Exception('Giriş yapmış bir kullanıcı bulunamadı');
         }
 
-        // Map status to backend enum
         String backendStatus;
         switch (_selectedStatus) {
           case 'Aktif':
@@ -699,22 +708,17 @@ Widget _buildCategoryFields() {
             backendStatus = 'active';
         }
 
-        // Set inactive if stock is 0 and not onDiscount
         if (_stockController.text.isNotEmpty &&
             int.parse(_stockController.text) == 0 &&
             _selectedStatus != 'İndirimde') {
           backendStatus = 'inactive';
         }
 
-        print('Sending status: $backendStatus');
-        print('Sending sellerId: $sellerId');
-
         var request = http.MultipartRequest(
           'POST',
           Uri.parse('${ApiConfig.baseUrl}/products'),
         );
 
-        // Add fields
         request.fields['name'] = _nameController.text;
         request.fields['description'] = _descriptionController.text;
         request.fields['category'] = json.encode([_selectedCategoryId]);
@@ -727,9 +731,6 @@ Widget _buildCategoryFields() {
         request.fields['status'] = backendStatus;
         request.fields['seller'] = sellerId;
 
-        print('Request fields: ${request.fields}');
-
-        // Add images
         for (var image in _selectedImages) {
           if (kIsWeb) {
             final bytes = await image.readAsBytes();
@@ -750,9 +751,6 @@ Widget _buildCategoryFields() {
 
         final response = await request.send();
         final responseBody = await response.stream.bytesToString();
-
-        print('Response status: ${response.statusCode}');
-        print('Response body: $responseBody');
 
         if (response.statusCode == 201) {
           if (!mounted) return;

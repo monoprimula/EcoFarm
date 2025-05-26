@@ -92,7 +92,7 @@ class _FavoritesPageState extends State<FavoritesPage> {
 
       if (res.statusCode == 200) {
         setState(() {
-          favoriteProducts.removeWhere((item) => item["product"]["_id"] == productId);
+          favoriteProducts.removeWhere((item) => item["product"]["id"] == productId);
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Ürün favorilerden çıkarıldı")),
@@ -259,9 +259,10 @@ class _FavoritesPageState extends State<FavoritesPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ProductDetailScreen(productId: productId), // Doğru gönderim
-      ),
-    );
+       builder: (context) => ProductDetailScreen(
+            productId: product['id'].toString(), // GÜNCELLENDİ
+          ),
+    ));
   },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

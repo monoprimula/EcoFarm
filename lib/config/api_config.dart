@@ -1,3 +1,4 @@
+// lib/config/api_config.dart
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiConfig {
@@ -7,10 +8,9 @@ class ApiConfig {
 
   static String get cartEndpoint => '$baseUrl/cart';
   static String get userEndpoint => '$baseUrl/user';
-  static String get productEndpoint => '$baseUrl/product';
+  static String get productEndpoint => '$baseUrl/products'; // <<<<<< BURASI DÜZELTİLDİ: 'products'
   static String get orderEndpoint => '$baseUrl/orders';
   static String get authEndpoint => '$baseUrl/auth';
-
 
   static String getCartUrl([String? id]) {
     return id != null ? '$cartEndpoint/$id' : cartEndpoint;
@@ -32,5 +32,4 @@ class ApiConfig {
     if (params.isNotEmpty) url += '?${params.join('&')}';
     return url;
   }
-  
 }

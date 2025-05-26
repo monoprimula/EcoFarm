@@ -460,7 +460,9 @@ class _SearchPageState extends State<SearchPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ProductDetailScreen(productId: productId), // 💡 Burada kullandık
+        builder: (context) => ProductDetailScreen(
+            productId: product['id'].toString(), // GÜNCELLENDİ
+          ), // 💡 Burada kullandık
       ),
     );
   },
@@ -656,8 +658,12 @@ class _SearchPageState extends State<SearchPage> {
     return GestureDetector(
       onTap: () {
         Navigator.push(context, MaterialPageRoute(
-  builder: (context) => ProductDetailScreen(productId: product['id'].toString())
+          builder: (context) => ProductDetailScreen(
+            productId: product['id'].toString(), // GÜNCELLENDİ
+          ),
+ 
 ));
+
 
       },
       child: Card(
