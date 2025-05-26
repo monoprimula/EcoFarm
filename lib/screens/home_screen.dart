@@ -318,14 +318,12 @@ class _ModernProductItemState extends State<ModernProductItem> {
 
   Future<void> checkFavoriteStatus() async {
     if (userId == null) return;
-    
+
     try {
       final response = await http.get(
-        Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/check/${widget.product['_id']}')
-      ).timeout(
-        Duration(milliseconds: ApiConfig.apiTimeout),
-      );
-      
+        Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/check/${widget.product['_id']}'),
+      ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
+
       if (response.statusCode == 200) {
         setState(() {
           isFavorite = json.decode(response.body);
@@ -340,38 +338,31 @@ class _ModernProductItemState extends State<ModernProductItem> {
 
   Future<void> toggleFavorite() async {
     if (isLoading || userId == null) return;
-    
+
     setState(() {
       isLoading = true;
     });
-    
+
     final String productId = widget.product['_id'];
-    
+
     try {
       http.Response response;
-      
+
       if (isFavorite) {
-        // Favorilerden çıkar
         response = await http.delete(
-          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId')
-        ).timeout(
-          Duration(milliseconds: ApiConfig.apiTimeout),
-        );
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId'),
+        ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
       } else {
-        // Favorilere ekle
         response = await http.post(
-          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId')
-        ).timeout(
-          Duration(milliseconds: ApiConfig.apiTimeout),
-        );
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId'),
+        ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
       }
-      
+
       if (response.statusCode == 200 || response.statusCode == 201) {
         setState(() {
           isFavorite = !isFavorite;
         });
-        
-        // Başarılı mesajı göster
+
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -425,14 +416,14 @@ class _ModernProductItemState extends State<ModernProductItem> {
       }
       return;
     }
-    
+
     setState(() {
       isAddingToCart = true;
     });
-    
+
     final String productId = widget.product['_id'];
     final String productName = widget.product['name'] ?? 'Ürün';
-    
+
     try {
       final response = await http.post(
         Uri.parse('${ApiConfig.baseUrl}/cart/$userId'),
@@ -443,10 +434,8 @@ class _ModernProductItemState extends State<ModernProductItem> {
           'productId': productId,
           'quantity': 1,
         }),
-      ).timeout(
-        Duration(milliseconds: ApiConfig.apiTimeout),
-      );
-      
+      ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
+
       if (response.statusCode == 200 || response.statusCode == 201) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -516,14 +505,24 @@ class _ModernProductItemState extends State<ModernProductItem> {
 
     return GestureDetector(
       onTap: () {
-         final String productId = product['id'].toString();
-       Navigator.push(
-  context,
-  MaterialPageRoute(
-    builder: (context) => ProductDetailScreen(
-            productId: product['id'].toString(), // GÜNCELLENDİ
+        if (product['_id'] == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Ürün ID bulunamadı.'),
+              backgroundColor: Colors.red,
+            ),
+          );
+          return;
+        }
+        debugPrint('Navigating to ProductDetailScreen with productId: ${product['_id']}');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ProductDetailScreen(
+              productId: product['_id'].toString(),
+            ),
           ),
-));
+        );
       },
       child: Card(
         elevation: 2,
@@ -574,20 +573,20 @@ class _ModernProductItemState extends State<ModernProductItem> {
                         shape: BoxShape.circle,
                       ),
                       child: IconButton(
-                        icon: isLoading 
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
-                              )
-                            )
-                          : Icon(
-                              isFavorite ? Icons.favorite : Icons.favorite_border,
-                              color: Colors.redAccent,
-                              size: 20,
-                            ),
+                        icon: isLoading
+                            ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+                          ),
+                        )
+                            : Icon(
+                          isFavorite ? Icons.favorite : Icons.favorite_border,
+                          color: Colors.redAccent,
+                          size: 20,
+                        ),
                         onPressed: isLoading ? null : toggleFavorite,
                       ),
                     ),
@@ -614,14 +613,11 @@ class _ModernProductItemState extends State<ModernProductItem> {
                     children: [
                       ...List.generate(5, (i) {
                         if (i < rating.floor()) {
-                          return const Icon(Icons.star,
-                              color: Colors.amber, size: 14);
+                          return const Icon(Icons.star, color: Colors.amber, size: 14);
                         } else if (i < rating.ceil() && rating % 1 != 0) {
-                          return const Icon(Icons.star_half,
-                              color: Colors.amber, size: 14);
+                          return const Icon(Icons.star_half, color: Colors.amber, size: 14);
                         } else {
-                          return const Icon(Icons.star_border,
-                              color: Colors.amber, size: 14);
+                          return const Icon(Icons.star_border, color: Colors.amber, size: 14);
                         }
                       }),
                       const SizedBox(width: 4),
@@ -668,18 +664,18 @@ class _ModernProductItemState extends State<ModernProductItem> {
                           ),
                           child: isAddingToCart
                               ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(Colors.green),
-                                  ),
-                                )
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(Colors.green),
+                            ),
+                          )
                               : Icon(
-                                  Icons.shopping_cart_outlined,
-                                  color: Colors.green.shade700,
-                                  size: 18,
-                                ),
+                            Icons.shopping_cart_outlined,
+                            color: Colors.green.shade700,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ],

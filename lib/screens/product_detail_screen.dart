@@ -73,6 +73,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
       debugPrint('API Response Status Code: ${response.statusCode}');
       debugPrint('API Response Body: ${response.body}');
+      debugPrint('Fetching product details from: $url');
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> data = json.decode(response.body);
