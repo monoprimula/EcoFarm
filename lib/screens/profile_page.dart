@@ -5,7 +5,6 @@ import 'KisiselBilgilerPage.dart';
 import 'TeslimatAdresleriPage.dart';
 import 'OdemeYontemleriPage.dart';
 import 'SiparisGecmisiPage.dart';
-import 'DegerlendirmelerimPage.dart';
 import 'TakipEttigimSaticilarPage.dart';
 import 'UygulamaAyarlariPage.dart';
 import 'SiparislerimPage.dart';
@@ -184,16 +183,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 );
               },
             ),
-            _ProfileMenuItem(
-              icon: Icons.rate_review,
-              title: 'Değerlendirmelerim',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const DegerlendirmelerimPage()),
-                );
-              },
-            ),
+            
 
             const SizedBox(height: 16),
 

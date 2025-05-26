@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'StorePage.dart'; // Projenizin yapısına göre path'i ayarlayın
 
 class ProductDetailScreen extends StatefulWidget {
   final int productIndex;
@@ -14,29 +13,24 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   int quantity = 1;
   int _currentImageIndex = 0;
   final PageController _pageController = PageController();
-  
-  // Primary theme color
-  final Color primaryColor = const Color(0xFFA5D6A7);
-  final Color primaryDarkColor = const Color(0xFF81C784); // Slightly darker shade for borders
 
-  // Ürün görselleri için liste
+  final Color primaryColor = const Color(0xFFA5D6A7);
+  final Color primaryDarkColor = const Color(0xFF81C784);
+
   final List<String> productImages = [
     'https://via.placeholder.com/500x500?text=Urun_Gorseli_1',
   ];
 
-  // Ürün isimleri
   final List<String> productTypes = [
     'Organik Domates',
   ];
 
-  // Üretici/Satıcı isimleri
   final List<String> sellers = [
     'AnadoluÇiftlik',
   ];
 
   @override
   Widget build(BuildContext context) {
-    // Ürün ismi ve satıcısı
     final String productName = productTypes[widget.productIndex % productTypes.length];
     final String sellerName = sellers[widget.productIndex % sellers.length];
 
@@ -77,7 +71,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // Ürün görselleri (carousel slider yerine)
           AspectRatio(
             aspectRatio: 1,
             child: Stack(
@@ -97,8 +90,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     );
                   },
                 ),
-                
-                // Sayfa göstergesi (dots)
                 Positioned(
                   bottom: 16,
                   left: 0,
@@ -113,7 +104,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         margin: const EdgeInsets.symmetric(horizontal: 4),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: _currentImageIndex == index ? primaryDarkColor : Colors.grey.withOpacity(0.4),
+                          color: _currentImageIndex == index
+                              ? primaryDarkColor
+                              : Colors.grey.withOpacity(0.4),
                         ),
                       ),
                     ),
@@ -122,13 +115,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ],
             ),
           ),
-          
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Ürün Adı
                 Text(
                   productName,
                   style: const TextStyle(
@@ -136,35 +127,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                
-                const SizedBox(height: 4),
-                
-                // Değerlendirme
-                Row(
-                  children: [
-                    Row(
-                      children: List.generate(5, (index) {
-                        return Icon(
-                          index < 4 ? Icons.star : Icons.star_half,
-                          color: primaryDarkColor,
-                          size: 18,
-                        );
-                      }),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '4.5 (${20 + widget.productIndex} değerlendirme)',
-                      style: const TextStyle(
-                        color: Colors.grey,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-                
                 const SizedBox(height: 12),
-                
-                // Fiyat
                 const Text(
                   "₺99.90",
                   style: TextStyle(
@@ -173,79 +136,56 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     fontSize: 22,
                   ),
                 ),
-                
                 const SizedBox(height: 16),
-                
-                // Satıcı bilgisi
-                GestureDetector(
-                  onTap: () {
-                    // StorePage.dart sayfasına yönlendirme
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => SellerProfileScreen(
-                          sellerId: widget.productIndex.toString(), // veya gerçek bir sellerId
-                          sellerName: sellerName,
-                        ),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: Colors.grey.shade200),
-                        bottom: BorderSide(color: Colors.grey.shade200),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: primaryColor.withOpacity(0.3),
-                              radius: 16,
-                              child: Text(
-                                sellerName[0],
-                                style: TextStyle(
-                                  color: Colors.green.shade800,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Satıcı: $sellerName',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w500,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Row(
-                                  children: [
-                                    Icon(Icons.check_circle, size: 14, color: Colors.green.shade700),
-                                    const SizedBox(width: 4),
-                                    const Text('Hızlı Gönderi', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        Icon(Icons.chevron_right, color: Colors.grey.shade400),
-                      ],
+                Container(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: Colors.grey.shade200),
+                      bottom: BorderSide(color: Colors.grey.shade200),
                     ),
                   ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: primaryColor.withOpacity(0.3),
+                        radius: 16,
+                        child: Text(
+                          sellerName[0],
+                          style: TextStyle(
+                            color: Colors.green.shade800,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Satıcı: $sellerName',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w500,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Icon(Icons.check_circle,
+                                  size: 14, color: Colors.green.shade700),
+                              const SizedBox(width: 4),
+                              const Text('Hızlı Gönderi',
+                                  style: TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                
                 const SizedBox(height: 16),
-                
-                // Ürün detay kartı
                 _buildDetailCard(
                   'Ürün Açıklaması',
                   const Text(
@@ -256,69 +196,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   ),
                 ),
-                
-                const SizedBox(height: 16),
-                
-                // Değerlendirmeler Özeti
-                _buildDetailCard(
-                  'Değerlendirmeler (${20 + widget.productIndex})',
-                  Column(
-                    children: [
-                      Row(
-                        children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: List.generate(5, (index) {
-                                  return Icon(
-                                    index < 4 ? Icons.star : Icons.star_half,
-                                    color: primaryDarkColor,
-                                    size: 18,
-                                  );
-                                }),
-                              ),
-                              const SizedBox(height: 2),
-                              const Text(
-                                '4.5 ortalama puan',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: () {
-                              // Tüm değerlendirmeleri göster
-                            },
-                            style: TextButton.styleFrom(
-                              backgroundColor: primaryColor.withOpacity(0.3),
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                            ),
-                            child: Text(
-                              'Tümünü Gör',
-                              style: TextStyle(
-                                color: Colors.green.shade800,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      _buildReviewItem(
-                        'Ahmet Y.',
-                        5,
-                        'Ürünler taze ve lezzetli. Paketleme çok iyi.',
-                        '2 gün önce',
-                      ),
-                    ],
-                  ),
-                ),
-                
-                const SizedBox(height: 100), // Bottom padding for scrolling behind the bottom bar
+                const SizedBox(height: 100),
               ],
             ),
           ),
@@ -340,7 +218,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
         child: Row(
           children: [
-            // Miktar Seçici
             Container(
               width: 100,
               decoration: BoxDecoration(
@@ -381,10 +258,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ],
               ),
             ),
-            
             const SizedBox(width: 16),
-            
-            // Sepete Ekle Butonu
             Expanded(
               child: ElevatedButton(
                 onPressed: () {
@@ -406,7 +280,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 child: const Text(
                   'Sepete Ekle',
                   style: TextStyle(
-                    fontSize: 16, 
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
@@ -431,64 +305,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-              Icon(Icons.keyboard_arrow_down, color: Colors.grey.shade600),
-            ],
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
           ),
           const SizedBox(height: 12),
           content,
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReviewItem(String name, int rating, String comment, String date) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                name,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              Text(
-                date,
-                style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: List.generate(5, (index) {
-              return Icon(
-                index < rating ? Icons.star : Icons.star_border,
-                color: primaryDarkColor,
-                size: 14,
-              );
-            }),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            comment,
-            style: const TextStyle(fontSize: 13),
-          ),
         ],
       ),
     );
