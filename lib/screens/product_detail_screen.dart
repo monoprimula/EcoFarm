@@ -2,7 +2,9 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_config.dart'; // ApiConfig'in yolu
+import 'cart_page.dart';
 
 // Product Model (API yanıtınıza göre güncellendi)
 class Product {
@@ -11,7 +13,7 @@ class Product {
   final String description;
   final double price;
   final String imageUrl;
-  final String sellerName; // API'de doğrudan yok, sabit değer olarak kullanılıyor
+  final String sellerName; // API'den seller username bilgisi alınacak
   final bool hasFastDelivery; // API'de doğrudan yok, sabit değer olarak kullanılıyor
 
   Product({
@@ -33,7 +35,9 @@ class Product {
       imageUrl: json['images'] != null && (json['images'] as List).isNotEmpty
           ? (json['images'] as List<dynamic>)[0] as String
           : 'https://via.placeholder.com/500x500?text=Resim_Bulunamadi',
-      sellerName: 'AnadoluÇiftlik', // İstediğiniz gibi sabit satıcı adı
+      sellerName: json['seller'] != null && json['seller']['username'] != null
+          ? json['seller']['username'] as String
+          : 'Bilinmeyen Satıcı', // Fallback değer
       hasFastDelivery: true, // İstediğiniz gibi sabit hızlı gönderi bilgisi
     );
   }
@@ -58,11 +62,213 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Future<Product>? _productFuture;
   Product? _loadedProduct; // Yüklenen ürünü saklamak için yeni değişken
+  
+  // Yeni eklenen değişkenler
+  bool isFavoriteLoading = false;
+  bool isCartLoading = false;
+  String? userId;
 
   @override
   void initState() {
     super.initState();
     _productFuture = _fetchProductDetails();
+    _loadUserId();
+  }
+
+  Future<void> _loadUserId() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      userId = prefs.getString('userId');
+      if (userId != null && _loadedProduct != null) {
+        await _checkFavoriteStatus();
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        debugPrint('User ID yüklenemedi: $e');
+      }
+    }
+  }
+
+  Future<void> _checkFavoriteStatus() async {
+    if (userId == null || _loadedProduct == null) return;
+
+    try {
+      final response = await http.get(
+        Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/check/${_loadedProduct!.id}'),
+      ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
+
+      if (response.statusCode == 200) {
+        setState(() {
+          isFavorite = json.decode(response.body);
+        });
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        debugPrint('Favori durumu kontrol edilemedi: $e');
+      }
+    }
+  }
+
+  Future<void> _toggleFavorite() async {
+    if (isFavoriteLoading || userId == null || _loadedProduct == null) {
+      if (userId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Giriş yapmanız gerekiyor'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      isFavoriteLoading = true;
+    });
+
+    final String productId = _loadedProduct!.id;
+
+    try {
+      http.Response response;
+
+      if (isFavorite) {
+        response = await http.delete(
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId'),
+        ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
+      } else {
+        response = await http.post(
+          Uri.parse('${ApiConfig.baseUrl}/favorites/$userId/$productId'),
+        ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
+      }
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        setState(() {
+          isFavorite = !isFavorite;
+        });
+
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(isFavorite ? 'Favorilere eklendi' : 'Favorilerden çıkarıldı'),
+              duration: const Duration(seconds: 2),
+              backgroundColor: isFavorite ? Colors.green : Colors.orange,
+            ),
+          );
+        }
+      } else {
+        if (ApiConfig.debugMode) {
+          debugPrint('Favori işlemi başarısız: ${response.statusCode}');
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('İşlem başarısız oldu'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        debugPrint('Favori işlemi hata: $e');
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bağlantı hatası oluştu'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      setState(() {
+        isFavoriteLoading = false;
+      });
+    }
+  }
+
+  Future<void> _addToCart() async {
+    if (isCartLoading || userId == null || _loadedProduct == null) {
+      if (userId == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Giriş yapmanız gerekiyor'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      isCartLoading = true;
+    });
+
+    final String productId = _loadedProduct!.id;
+    final String productName = _loadedProduct!.name;
+
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiConfig.baseUrl}/cart/$userId'),
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: json.encode({
+          'productId': productId,
+          'quantity': quantity,
+        }),
+      ).timeout(Duration(milliseconds: ApiConfig.apiTimeout));
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('$quantity adet $productName sepete eklendi!'),
+              backgroundColor: Colors.green,
+              duration: const Duration(seconds: 2),
+              action: SnackBarAction(
+                label: 'Sepete Git',
+                textColor: Colors.white,
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CartPage()),
+                  );
+                },
+              ),
+            ),
+          );
+        }
+      } else {
+        if (ApiConfig.debugMode) {
+          debugPrint('Sepete ekleme başarısız: ${response.statusCode}');
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Sepete eklenirken hata oluştu'),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (ApiConfig.debugMode) {
+        debugPrint('Sepete ekleme hata: $e');
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bağlantı hatası oluştu'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      setState(() {
+        isCartLoading = false;
+      });
+    }
   }
 
   Future<Product> _fetchProductDetails() async {
@@ -82,6 +288,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         setState(() {
           _loadedProduct = product;
         });
+        // Ürün yüklendikten sonra favori durumunu kontrol et
+        if (userId != null) {
+          await _checkFavoriteStatus();
+        }
         return product;
       } else {
         throw Exception('Failed to load product details: ${response.statusCode}');
@@ -109,15 +319,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         ),
         actions: [
           IconButton(
-            icon: Icon(
-              isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: isFavorite ? Colors.red : Colors.black87,
-            ),
-            onPressed: () {
-              setState(() {
-                isFavorite = !isFavorite;
-              });
-            },
+            icon: isFavoriteLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.red),
+                    ),
+                  )
+                : Icon(
+                    isFavorite ? Icons.favorite : Icons.favorite_border,
+                    color: isFavorite ? Colors.red : Colors.black87,
+                  ),
+            onPressed: isFavoriteLoading ? null : _toggleFavorite,
           ),
           IconButton(
             icon: const Icon(Icons.share, color: Colors.black87),
@@ -227,7 +442,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               backgroundColor: primaryColor.withOpacity(0.3),
                               radius: 16,
                               child: Text(
-                                product.sellerName.isNotEmpty ? product.sellerName[0] : 'S',
+                                product.sellerName.isNotEmpty ? product.sellerName[0].toUpperCase() : 'S',
                                 style: TextStyle(
                                   color: Colors.green.shade800,
                                   fontWeight: FontWeight.bold,
@@ -343,42 +558,31 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             const SizedBox(width: 16),
             Expanded(
               child: ElevatedButton(
-                onPressed: () {
-                  // _loadedProduct değişkenini kontrol ederek sepete ekleme işlemini yap
-                  if (_loadedProduct != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text("$quantity adet ${_loadedProduct!.name} sepete eklendi"),
-                        behavior: SnackBarBehavior.floating,
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  } else {
-                    // Ürün verisi henüz yüklenmediyse veya hata varsa uyarı
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Ürün bilgileri yüklenirken bir sorun oluştu veya henüz yüklenmedi."),
-                        behavior: SnackBarBehavior.floating,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  }
-                },
+                onPressed: isCartLoading ? null : _addToCart,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: primaryDarkColor,
+                  backgroundColor: isCartLoading ? Colors.grey.shade400 : primaryDarkColor,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                child: const Text(
-                  'Sepete Ekle',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
+                child: isCartLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      )
+                    : const Text(
+                        'Sepete Ekle',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
               ),
             ),
           ],

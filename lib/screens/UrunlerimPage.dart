@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
-
+import '/services/user_service.dart';
 import 'add_product_page.dart';
 import 'app_styles.dart';
 import '../config/api_config.dart';
@@ -14,7 +14,7 @@ class UrunlerimPage extends StatefulWidget {
 }
 
 class _UrunlerimPageState extends State<UrunlerimPage> {
-  final List<String> _categories = ['Tümü']; // Sadece "Tümü" seçeneği kaldı
+  final List<String> _categories = ['Tümü'];
   String _selectedCategory = 'Tümü';
 
   List<Map<String, dynamic>> products = [];
@@ -36,7 +36,16 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
     });
 
     try {
-      final response = await http.get(Uri.parse('${ApiConfig.baseUrl}/products'));
+      // UserService'den user ID'yi al
+      final String? userId = await UserService.getUserId();
+      
+      if (userId == null || userId.isEmpty) {
+        throw Exception('Kullanıcı ID\'si bulunamadı. Lütfen tekrar giriş yapın.');
+      }
+
+      final response = await http.get(
+        Uri.parse('https://e-ticaret-backend.onrender.com/api/products/seller/$userId/'),
+      );
 
       if (!mounted) return;
 
@@ -67,7 +76,7 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
   }
 
   List<Map<String, dynamic>> get _filteredProducts {
-    return products;
+    return products; // Add category filtering logic if needed
   }
 
   @override
@@ -195,8 +204,17 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
                     subtitle: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('₺${(product['price'] ?? 0.0).toStringAsFixed(2)}'),
+                        Text(
+                          product['status'] == 'onDiscount' && product['discountPrice'] != null
+                              ? '₺${(product['discountPrice'] ?? 0.0).toStringAsFixed(2)} (İndirimli)'
+                              : '₺${(product['price'] ?? 0.0).toStringAsFixed(2)}',
+                        ),
                         Text('Stok: ${product['stock'] ?? 0}'),
+                        Text(
+                          'Kategori: ${product['category'] != null && product['category'].isNotEmpty ? product['category'][0]['name'] : 'Bilinmeyen'}',
+                        ),
+                        if (product['subcategory'] != null)
+                          Text('Alt Kategori: ${product['subcategory']['name'] ?? 'Bilinmeyen'}'),
                       ],
                     ),
                     trailing: IconButton(
@@ -243,7 +261,7 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
     if (confirmDelete == true) {
       try {
         final response = await http.delete(
-          Uri.parse('${ApiConfig.baseUrl}/products/${product['_id']}'),
+          Uri.parse('https://e-ticaret-backend.onrender.com/api/products/${product['_id']}'),
         );
 
         if (!mounted) return;
@@ -276,7 +294,7 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
   void _showErrorSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message), 
+        content: Text(message),
         backgroundColor: Colors.red,
       ),
     );
