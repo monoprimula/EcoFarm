@@ -9,7 +9,6 @@ import 'UygulamaAyarlariPage.dart';
 import 'SiparislerimPage.dart';
 import 'UrunlerimPage.dart';
 import '/services/user_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});

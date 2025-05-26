@@ -9,39 +9,39 @@ class CategoryPage extends StatelessWidget {
   // Kategori verilerini tanımlayalım
   static final List<CategoryData> categories = [
     CategoryData(
-      id: '6831d41cb45b38c5e210ebf8',
+      id: '6833ab003b6c1099bf414986',
       title: 'Tohumlar',
       description: 'Çeşitli bitki ve sebze tohumları ile tarlanızı zenginleştirin.',
       imagePath: 'assets/image/tohumlar.png',
     ),
     CategoryData(
-      id: '6831d435b45b38c5e210ebfb',
+      id: '6833ab673b6c1099bf41499d',
       title: 'Gübreler',
       description: 'Organik ve kimyasal gübrelerle veriminizi arttırın.',
       imagePath: 'assets/image/gubreler.png',
       isReversed: true,
     ),
     CategoryData(
-      id: '6831d451b45b38c5e210ebfe',
+      id: '6833abc63b6c1099bf4149af',
       title: 'Tarım Aletleri',
       description: 'Modern tarım aletleri ile işlerinizi kolaylaştırın.',
       imagePath: 'assets/image/tarim_aletleri.png',
     ),
     CategoryData(
-      id: '6831d46db45b38c5e210ec01',
+      id: '6833ac1b3b6c1099bf4149c1',
       title: 'Sulama Ekipmanları',
       description: 'Etkin sulama için gerekli ekipman ve sistemler.',
       imagePath: 'assets/image/sulama_ekipmanlari.png',
       isReversed: true,
     ),
     CategoryData(
-      id: '6831d5a7b45b38c5e210ec0d',
+      id: '6833acb43b6c1099bf414a12',
       title: 'Bitki Koruma Ürünleri',
       description: 'Mahsullerinizi zararlılardan koruyun.',
       imagePath: 'assets/image/bitki_koruma.png',
     ),
     CategoryData(
-      id: '6831d47fb45b38c5e210ec04',
+      id: '6833ac6c3b6c1099bf414a00',
       title: 'Organik Ürünler',
       description: 'Doğal ve organik tarım ürünleri ile tanışın.',
       imagePath: 'assets/image/organik_urunler.png',

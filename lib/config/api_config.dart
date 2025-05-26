@@ -32,4 +32,5 @@ class ApiConfig {
     if (params.isNotEmpty) url += '?${params.join('&')}';
     return url;
   }
+  
 }

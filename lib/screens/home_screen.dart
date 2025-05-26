@@ -102,11 +102,11 @@ class HomeScreen extends StatelessWidget {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 children: [
-                  _buildCategoryItem(context, "Tohumlar", Icons.spa, "6831d41cb45b38c5e210ebf8"),
-                  _buildCategoryItem(context, "Gübreler", Icons.eco, "6831d435b45b38c5e210ebfb"),
-                  _buildCategoryItem(context, "Tarım\nAletleri", Icons.agriculture, "6831d451b45b38c5e210ebfe"),
-                  _buildCategoryItem(context, "Sulama\nEkipmanları", Icons.water, "6831d46db45b38c5e210ec01"),
-                  _buildCategoryItem(context, "Organik\nÜrünler", Icons.local_florist, "6831d47fb45b38c5e210ec04"),
+                  _buildCategoryItem(context, "Tohumlar", Icons.spa, "6833ab003b6c1099bf414986"),
+                  _buildCategoryItem(context, "Gübreler", Icons.eco, "6833ab673b6c1099bf41499d"),
+                  _buildCategoryItem(context, "Tarım\nAletleri", Icons.agriculture, "6833abc63b6c1099bf4149af"),
+                  _buildCategoryItem(context, "Sulama\nEkipmanları", Icons.water, "6833ac1b3b6c1099bf4149c1"),
+                  _buildCategoryItem(context, "Organik\nÜrünler", Icons.local_florist, "6833ac6c3b6c1099bf414a00"),
                 ],
               ),
             ),
@@ -516,12 +516,13 @@ class _ModernProductItemState extends State<ModernProductItem> {
 
     return GestureDetector(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ProductDetailScreen(productIndex: widget.index),
-          ),
-        );
+         final String productId = product['id'].toString();
+       Navigator.push(
+  context,
+  MaterialPageRoute(
+    builder: (_) => ProductDetailScreen(productId: productId),
+  ),
+);
       },
       child: Card(
         elevation: 2,

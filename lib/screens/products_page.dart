@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'app_footer.dart';
 import 'product_detail_screen.dart';
 import 'search_page.dart';
@@ -642,9 +640,9 @@ class _ProductsPageState extends State<ProductsPage> {
         Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (context) => ProductDetailScreen(
-              productIndex: sortedProducts.indexOf(product),
-            ),
+          builder: (context) => ProductDetailScreen(
+            productId: product['id'].toString(), // GÜNCELLENDİ
+          ),
           ),
         );
       },
@@ -824,9 +822,9 @@ class _ProductsPageState extends State<ProductsPage> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => ProductDetailScreen(
-                productIndex: sortedProducts.indexOf(product),
-              ),
+          builder: (context) => ProductDetailScreen(
+            productId: product['id'].toString(), // GÜNCELLENDİ
+          ),
             ),
           );
         },

@@ -453,13 +453,17 @@ class _SearchPageState extends State<SearchPage> {
   Widget buildProductCard(Map<String, dynamic> product) {
     final bool isFavorite = favoriteProductIds.contains(product['id']);
     final double rating = product['rating'] as double;
-    
     return GestureDetector(
-      onTap: () {
-        Navigator.push(context, MaterialPageRoute(
-          builder: (context) => ProductDetailScreen(productIndex: product['id'] - 1)
-        ));
-      },
+  onTap: () {
+    final productId = product['id'].toString(); // 💡 Tanımladık
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ProductDetailScreen(productId: productId), // 💡 Burada kullandık
+      ),
+    );
+  },
       child: Card(
         elevation: 2,
         shape: RoundedRectangleBorder(
@@ -652,8 +656,9 @@ class _SearchPageState extends State<SearchPage> {
     return GestureDetector(
       onTap: () {
         Navigator.push(context, MaterialPageRoute(
-          builder: (context) => ProductDetailScreen(productIndex: product['id'] - 1)
-        ));
+  builder: (context) => ProductDetailScreen(productId: product['id'].toString())
+));
+
       },
       child: Card(
         elevation: 2,

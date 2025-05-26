@@ -305,86 +305,90 @@ class _AddProductPageState extends State<AddProductPage> {
       ],
     );
   }
-
-  Widget _buildCategoryFields() {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Kategori', style: AppStyles.sectionTitleStyle),
-              const SizedBox(height: 8),
-              _isLoadingCategories
-                  ? const Center(child: CircularProgressIndicator())
-                  : DropdownButtonFormField<String>(
-                decoration: AppStyles.inputDecoration('Kategori Seçin'),
-                value: _selectedCategoryId,
-                items: _categories.map((category) {
-                  return DropdownMenuItem<String>(
-                    value: category['_id'],
-                    child: Text(category['name']),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) async {
-                  setState(() {
-                    _selectedCategoryId = newValue;
-                    _selectedSubcategoryId = null;
-                    _subcategories = [];
-                  });
-                  if (newValue != null) {
-                    await _fetchSubcategories(newValue);
-                  }
-                },
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Kategori gereklidir';
-                  }
-                  return null;
-                },
-              ),
-            ],
+Widget _buildCategoryFields() {
+  return Column(
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Kategori', style: AppStyles.sectionTitleStyle),
+                const SizedBox(height: 8),
+                _isLoadingCategories
+                    ? const Center(child: CircularProgressIndicator())
+                    : DropdownButtonFormField<String>(
+                        decoration: AppStyles.inputDecoration('Kategori Seçin'),
+                        value: _selectedCategoryId,
+                        items: _categories.map((category) {
+                          return DropdownMenuItem<String>(
+                            value: category['_id'],
+                            child: Text(category['name']),
+                          );
+                        }).toList(),
+                        onChanged: (String? newValue) async {
+                          setState(() {
+                            _selectedCategoryId = newValue;
+                            _selectedSubcategoryId = null;
+                            _subcategories = [];
+                          });
+                          if (newValue != null) {
+                            await _fetchSubcategories(newValue);
+                          }
+                        },
+                        validator: (value) {
+                          if (value == null || value.isEmpty) {
+                            return 'Kategori gereklidir';
+                          }
+                          return null;
+                        },
+                      ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Alt Kategori', style: AppStyles.sectionTitleStyle),
-              const SizedBox(height: 8),
-              _isLoadingSubcategories
-                  ? const Center(child: CircularProgressIndicator())
-                  : DropdownButtonFormField<String>(
-                decoration: AppStyles.inputDecoration('Alt Kategori Seçin'),
-                value: _selectedSubcategoryId,
-                items: _subcategories.map((subcategory) {
-                  return DropdownMenuItem<String>(
-                    value: subcategory['_id'],
-                    child: Text(subcategory['name']),
-                  );
-                }).toList(),
-                onChanged: _selectedCategoryId == null
-                    ? null
-                    : (String? newValue) {
-                  setState(() {
-                    _selectedSubcategoryId = newValue;
-                  });
-                },
-                validator: (value) {
-                  if (_selectedCategoryId != null &&
-                      (value == null || value.isEmpty)) {
-                    return 'Alt kategori gereklidir';
-                  }
-                  return null;
-                },
-              ),
-            ],
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Alt Kategori', style: AppStyles.sectionTitleStyle),
+                const SizedBox(height: 8),
+                _isLoadingSubcategories
+                    ? const Center(child: CircularProgressIndicator())
+                    : DropdownButtonFormField<String>(
+                        decoration: AppStyles.inputDecoration('Alt Kategori Seçin'),
+                        value: _selectedSubcategoryId,
+                        menuMaxHeight: 300, // Dropdown'un maksimum yüksekliği
+                        items: _subcategories.map((subcategory) {
+                          return DropdownMenuItem<String>(
+                            value: subcategory['_id'],
+                            child: Text(subcategory['name']),
+                          );
+                        }).toList(),
+                        onChanged: _selectedCategoryId == null
+                            ? null
+                            : (String? newValue) {
+                          setState(() {
+                            _selectedSubcategoryId = newValue;
+                          });
+                        },
+                        validator: (value) {
+                          if (_selectedCategoryId != null &&
+                              (value == null || value.isEmpty)) {
+                            return 'Alt kategori gereklidir';
+                          }
+                          return null;
+                        },
+                      ),
+              ],
+            ),
           ),
-        ),
-      ],
-    );
-  }
+        ],
+      ),
+    ],
+  );
+}
 
   Widget _buildPriceAndDiscountRow() {
     return Column(

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http; // HTTP istekleri için
-import 'dart:convert'; // JSON işlemleri için
+import 'package:http/http.dart' as http;
+import 'dart:convert';
 
 import 'add_product_page.dart';
-import 'edit_product_dialog.dart'; // Bu dialogun da backend ile çalışacak şekilde güncellenmesi gerekebilir.
 import 'app_styles.dart';
-import '../config/api_config.dart'; // API URL'lerini içeren dosyanız
+import '../config/api_config.dart';
 
 class UrunlerimPage extends StatefulWidget {
   const UrunlerimPage({Key? key}) : super(key: key);
@@ -15,22 +14,21 @@ class UrunlerimPage extends StatefulWidget {
 }
 
 class _UrunlerimPageState extends State<UrunlerimPage> {
-  String _selectedCategory = 'Tümü'; // Kategori filtreleme için
+  String _selectedCategory = 'Tümü';
   final List<String> _categories = ['Tümü', 'Aktif', 'Tükenen', 'İndirimde', 'Pasif'];
 
   List<Map<String, dynamic>> products = [];
-  bool _isLoading = true; // Yükleme durumunu izlemek için
-  String? _errorMessage; // Hata mesajlarını saklamak için
+  bool _isLoading = true;
+  String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _fetchProducts(); // Sayfa yüklendiğinde ürünleri çek
+    _fetchProducts();
   }
 
-  // Ürünleri backend'den çeken fonksiyon
   Future<void> _fetchProducts() async {
-    if (!mounted) return; // Widget hala ağaçta mı diye kontrol et
+    if (!mounted) return;
 
     setState(() {
       _isLoading = true;
@@ -39,18 +37,15 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
 
     String url;
     if (_selectedCategory == 'Tümü') {
-      // Tüm ürünleri çek
-      url = '${ApiConfig.baseUrl}/products'; // Eğer baseUrl zaten /api içeriyorsa bu doğru
+      url = '${ApiConfig.baseUrl}/products';
     } else {
-      // Kategoriye göre ürünleri çek
-      // Node.js route'unuz: router.get('/category/:categoryName', getProductsByCategory);
       url = '${ApiConfig.baseUrl}/products/category/${_selectedCategory}';
     }
 
     try {
       final response = await http.get(Uri.parse(url));
 
-      if (!mounted) return; // Yanıt gelene kadar widget kaldırılmış olabilir
+      if (!mounted) return;
 
       if (response.statusCode == 200) {
         final List<dynamic> productsJson = json.decode(response.body);
@@ -59,16 +54,13 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
           _isLoading = false;
         });
       } else {
-        // Hata durumunda, backend'den gelen mesajı göstermeye çalışın
         String errorDetail = 'Bilinmeyen Hata';
         try {
           final errorBody = json.decode(response.body);
           if (errorBody is Map && errorBody.containsKey('message')) {
             errorDetail = errorBody['message'];
           }
-        } catch (_) {
-          // JSON parse edilemezse varsayılan mesaj kalır
-        }
+        } catch (_) {}
         throw Exception('Ürünler getirilirken hata oluştu: ${response.statusCode} - $errorDetail');
       }
     } catch (e) {
@@ -81,12 +73,8 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
     }
   }
 
-  // Kategoriye göre filtrelenmiş ürün listesi artık doğrudan API'den çekildiği için gerek kalmadı.
-  // Ancak, UI'da halen _filteredProducts kullanılıyorsa, bu getter'ı basitçe tüm ürünleri döndürecek şekilde tutabiliriz.
-  // Veya direkt products listesini kullanırız. Ben şimdilik products'ı döndürdüm,
-  // çünkü _fetchProducts zaten filtrelenmiş veriyi çekecek.
   List<Map<String, dynamic>> get _filteredProducts {
-     return products;
+    return products;
   }
 
   @override
@@ -117,7 +105,7 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
                             Text(_errorMessage!, textAlign: TextAlign.center),
                             const SizedBox(height: 10),
                             ElevatedButton(
-                              onPressed: _fetchProducts, // Tekrar denemek için çağır
+                              onPressed: _fetchProducts,
                               child: const Text('Tekrar Dene'),
                             ),
                           ],
@@ -155,8 +143,7 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
                 if (selected) {
                   setState(() {
                     _selectedCategory = category;
-                    // Kategori değiştiğinde ürünleri yeniden çek
-                    _fetchProducts(); // <-- Burası eklendi/değiştirildi
+                    _fetchProducts();
                   });
                 }
               },
@@ -174,7 +161,7 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
 
   Widget _buildProductList() {
     return Expanded(
-      child: _filteredProducts.isEmpty // products listesi zaten filtrelenmiş olacak
+      child: _filteredProducts.isEmpty
               ? const Center(
                   child: Text(
                     'Bu kategoride ürün bulunmamaktadır.',
@@ -203,20 +190,20 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
                                       fit: BoxFit.cover,
                                   )
                                 : const DecorationImage(
-                                      image: AssetImage('assets/placeholder.png'), // Varsa bir placeholder resim
+                                      image: AssetImage('assets/placeholder.png'),
                                       fit: BoxFit.cover,
                                   ),
                           ),
                         ),
                         title: Text(
-                          product['name'] ?? 'Bilinmeyen Ürün', // Null check ekledik
+                          product['name'] ?? 'Bilinmeyen Ürün',
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('₺${(product['price'] ?? 0.0).toStringAsFixed(2)}'), // Null check ve format
-                            Text('Stok: ${product['stock'] ?? 0}'), // Null check
+                            Text('₺${(product['price'] ?? 0.0).toStringAsFixed(2)}'),
+                            Text('Stok: ${product['stock'] ?? 0}'),
                             if (product['attributes'] != null && product['attributes']['status'] != null)
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -234,18 +221,9 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
                               ),
                           ],
                         ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit, color: Colors.blue),
-                              onPressed: () => _editProduct(product),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _deleteProduct(product),
-                            ),
-                          ],
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete, color: Colors.red),
+                          onPressed: () => _deleteProduct(product),
                         ),
                       ),
                     );
@@ -260,50 +238,9 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
       MaterialPageRoute(builder: (context) => const AddProductPage()),
     ).then((newProductData) {
       if (newProductData != null) {
-        _fetchProducts(); // Yeni ürün eklendiyse listeyi yeniden çek
+        _fetchProducts();
       }
     });
-  }
-
-  Future<void> _editProduct(Map<String, dynamic> product) async {
-    final updatedProduct = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (context) => EditProductDialog(product: product),
-    );
-
-    if (updatedProduct != null) {
-      try {
-        final response = await http.put(
-          Uri.parse('${ApiConfig.baseUrl}/products/${product['_id']}'),
-          headers: {'Content-Type': 'application/json'},
-          body: json.encode(updatedProduct),
-        );
-
-        if (!mounted) return;
-
-        if (response.statusCode == 200) {
-          _fetchProducts();
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${updatedProduct['name'] ?? 'Ürün'} başarıyla güncellendi'),
-              backgroundColor: Colors.green,
-            ),
-          );
-        } else {
-          String errorDetail = 'Bilinmeyen Hata';
-          try {
-            final errorBody = json.decode(response.body);
-            if (errorBody is Map && errorBody.containsKey('message')) {
-              errorDetail = errorBody['message'];
-            }
-          } catch (_) {}
-          throw Exception('Ürün güncellenirken hata oluştu: ${response.statusCode}. Yanıt: $errorDetail');
-        }
-      } catch (e) {
-        if (!mounted) return;
-        _showErrorSnackBar('Ürün güncellenirken hata oluştu: $e');
-      }
-    }
   }
 
   Future<void> _deleteProduct(Map<String, dynamic> product) async {
@@ -361,7 +298,7 @@ class _UrunlerimPageState extends State<UrunlerimPage> {
   void _showErrorSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Text(message), 
         backgroundColor: Colors.red,
       ),
     );

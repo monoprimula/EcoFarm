@@ -254,14 +254,15 @@ class _FavoritesPageState extends State<FavoritesPage> {
     final bool hasDiscount = discountPrice != null && discountPrice < price;
 
     return GestureDetector(
-      onTap: () {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => ProductDetailScreen(productIndex: 0)));
-      },
-      child: Card(
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+  onTap: () {
+    final productId = product['id'].toString(); // 'id' değerini al
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailScreen(productId: productId), // Doğru gönderim
+      ),
+    );
+  },
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -394,7 +395,6 @@ class _FavoritesPageState extends State<FavoritesPage> {
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
