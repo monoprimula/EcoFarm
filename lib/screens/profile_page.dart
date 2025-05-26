@@ -5,7 +5,6 @@ import 'KisiselBilgilerPage.dart';
 import 'TeslimatAdresleriPage.dart';
 import 'OdemeYontemleriPage.dart';
 import 'SiparisGecmisiPage.dart';
-import 'TakipEttigimSaticilarPage.dart';
 import 'UygulamaAyarlariPage.dart';
 import 'SiparislerimPage.dart';
 import 'UrunlerimPage.dart';
@@ -173,16 +172,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 );
               },
             ),
-            _ProfileMenuItem(
-              icon: Icons.people,
-              title: 'Takip Ettiğim Satıcılar',
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const TakipEttigimSaticilarPage()),
-                );
-              },
-            ),
+
             
 
             const SizedBox(height: 16),
